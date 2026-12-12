@@ -94,6 +94,11 @@ That's all. Next time: open the launcher and click **Play**, or start the game t
      folder) or [ViceASI](https://github.com/PEVsufferer/ViceASI).
 4. Open `Vice-Spotify.exe`, do the [first setup](#first-setup-in-the-launcher), and press **Play**.
 
+**"Windows protected your PC"?** The first time you open `Vice-Spotify.exe`, Windows SmartScreen may show this,
+because the program isn't signed with a paid certificate. Click **More info**, then **Run anyway**. The release files
+are built by GitHub from the code in this repository (see the release's *Actions* run and `SHA256SUMS.txt`), so you
+can check exactly what you run.
+
 If you had the original GTA VI Spotify Radio installed, remove its `vi_radio.asi` / `vi_radio.dll` first: only one of
 them can run the station. Vice-Spotify takes over its settings and Spotify login files (`vi_radio_*`) the first time it
 runs and renames them to `vice_spotify_*`.
