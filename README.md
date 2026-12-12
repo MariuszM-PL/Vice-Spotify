@@ -6,7 +6,12 @@
   <br>
 </h1>
 
-<h4 align="center">Your Spotify as a real station on GTA VI's radio wheel, with your playlists on the controller</h4>
+<h4 align="center">Your Spotify as a real station in GTA VI's radio picker, with your playlists on the controller</h4>
+
+<p align="center">
+  <img src="docs/images/launcher-main.png" alt="The Vice-Spotify launcher" width="49%">
+  <img src="docs/images/launcher-setup.png" alt="First setup in the launcher" width="49%">
+</p>
 
 <p align="center">
   <a href="#features">Features</a> •
@@ -22,7 +27,7 @@
 </p>
 
 Vice-Spotify is a fork of [GTA VI Spotify Radio](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) by c4k3ss. It keeps
-what the original does: a **Spotify** station on the wheel, played through the game's own car audio. It adds a small
+what the original does: a **Spotify** station in the radio picker, played through the game's own car audio. It adds a small
 **launcher** (`Vice-Spotify.exe`) where you log in to Spotify once, pick the playlists your controller switches
 between, set the options, and start the game.
 
@@ -42,23 +47,23 @@ between, set the options, and start the game.
    6. Click **Log in with Spotify** and press **Agree** in the browser. Your playlists appear in the launcher.
 4. **Pick the game's start file** once: **📂 Browse…** next to *The game's start file*, then `larp.exe` (or the
    `.cmd` you start the game with).
-5. Click **▶ Play**. In the game, get in a car, hold **d-pad left** and pick **Spotify** on the radio wheel.
+5. Click **▶ Play**. In the game, get in a car, hold **d-pad left** to open the radio picker and move to **Spotify** with **LB** / **RB**.
 
 That's all. Next time: open the launcher and click **Play**, or start the game the way you always do.
 
 ## Features
 
-* **A station on the wheel**: "Spotify", with its own icon, next to the game's stations.
+* **A station in the radio picker**: "Spotify", with its own icon, next to the game's stations.
 * **Through the game's audio**: Spotify plays from the car's speakers like any station, with the game's radio volume
   and the car's sound. While you listen, Spotify on your PC is silenced so you only hear it in the game.
-* **Your playlists on the controller**: hold d-pad left (the radio wheel) and press **Y** for the next playlist. Its
-  name shows on the wheel for a few seconds. **B** / **X** skip songs, **RT** / **LT** set the station's volume.
+* **Your playlists on the controller**: hold d-pad left (the radio picker) and press **Y** for the next playlist. Its
+  name shows in the picker for a few seconds. **B** / **X** skip songs, **RT** / **LT** set the station's volume.
 * **Launcher**: one window before the game for the Spotify login, the playlists for **Y** (in your order, or all of
   them), shuffle, volume and options, and a big **Play** button.
 * **Spotify in the background**: the Spotify app starts hidden with the game and is paused and closed when the game
   ends (even after a crash).
 * **Follows the radio**: tune to it and Spotify plays, tune away or leave the car and it pauses.
-* **Song and artists on the wheel**: the title and the artists of what's playing, live.
+* **Song and artists in the picker**: the title and the artists of what's playing, live.
 * **As loud as the game's stations**: your music is matched to the game's loudness. Local files are measured and
   turned down to the same level.
 * **Album cover (optional)**: the station's icon can show the cover of the song.
@@ -122,12 +127,12 @@ away. You never paste a token or a password anywhere.
   either way. Set the game's start file once in the launcher (**Browse…**): `larp.exe` or the `.cmd` you play with.
 * **Hear it in the game**: tune the car radio to **Spotify**. Spotify on the PC goes quiet and the music comes from
   the car. Leave the station and Spotify pauses after a moment; come back and it resumes.
-* **Next playlist**: hold d-pad left + **Y**. The playlist's name and its number (e.g. *Playlist 2/5*) show on the
-  wheel for a few seconds. Which playlists: click them in the launcher (the pink numbers are the order); with none
+* **Next playlist**: hold d-pad left + **Y**. The playlist's name and its number (e.g. *Playlist 2/5*) show in the
+  picker for a few seconds. Which playlists: click them in the launcher (the pink numbers are the order); with none
   picked, Y goes through Liked Songs and all your playlists. **Shuffle** in the launcher shuffles them.
 * **Skip**: hold d-pad left + **B** (next) / **X** (previous), or your keyboard's media keys.
 * **Volume**: the launcher's slider sets the station's volume in the game (0–150%), or hold d-pad left + **RT** /
-  **LT** for 10% up / down (shown on the wheel for 2 s).
+  **LT** for 10% up / down (shown in the picker for 2 s).
 * The controller buttons only count while the game window has focus and the car radio plays the station.
 
 The sound always comes from the Spotify app on the PC, which the mod starts hidden in the background. To see its
@@ -170,7 +175,7 @@ Everything the mod does is written to **`vice_spotify.log`** next to it. Look th
 
 | Problem | What to do |
 |---|---|
-| No Spotify station on the wheel | Check `vice_spotify.log`: it says whether your game build is supported. The mod has to be in the right `mods` folder. |
+| No Spotify station in the radio picker | Check `vice_spotify.log`: it says whether your game build is supported. The mod has to be in the right `mods` folder. |
 | The station is there but silent | The Spotify desktop app must be running and playing. Its sound is taken from the app itself, not your speakers. |
 | Music plays from the PC, not the car | The car radio isn't on the Spotify station yet. Spotify is only silenced while the station plays. |
 | Spotify stays silent on the PC after the game | It is restored on exit; after a crash, the next start puts it back. Or raise Spotify in the Windows volume mixer. |
@@ -182,7 +187,7 @@ Everything the mod does is written to **`vice_spotify.log`** next to it. Look th
 
 ## What it touches
 
-* **The running game's memory**, while it runs: a copy of a station for the wheel, its name and icon, the song text,
+* **The running game's memory**, while it runs: a copy of a station for the radio picker, its name and icon, the song text,
   the dance, and the audio of that one station. No game file is changed.
 * **Spotify's volume and mute in the Windows mixer**: while the station plays, Spotify's own output is turned down
   to -80 dB and unmuted, so you only hear it through the game. It's put back when you tune away or close the game
@@ -203,14 +208,14 @@ Everything the mod does is written to **`vice_spotify.log`** next to it. Look th
 
 ## How it works
 
-* **The station** is a copy of one of the game's stations, made at start-up and added to the wheel with its own name
+* **The station** is a copy of one of the game's stations, made at start-up and added to the radio picker with its own name
   and icon.
 * **The audio:** the game still streams one of its own songs for the copy (the "carrier"). The mod hooks the game's
   wave player, and each mixer tick it overwrites the carrier's decoded audio with Spotify's, captured from the Spotify
   process. Everything after that is the game's own mixing: car, distance, volume, effects.
 * **The loudness:** the carrier's headroom is undone so your music plays at the same -14 LUFS as the game's songs.
-* **Song text:** the wheel's title and artist lookups for this station are answered with the current song.
-* **The icon** is a texture of the mod's, put in the slot of an off-wheel station's icon. If the game's texture
+* **Song text:** the picker's title and artist lookups for this station are answered with the current song.
+* **The icon** is a texture of the mod's, put in the slot of an unused station's icon. If the game's texture
   streaming takes it over, the mod makes it again.
 * **The playlists:** the Spotify Web API (OAuth with PKCE, your own Client ID) lists them and starts them, always on
   the Spotify app of this PC. The launcher is a native window whose inside is drawn by WebView2.

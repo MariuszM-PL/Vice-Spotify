@@ -12,6 +12,7 @@
     --radius:18px;
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; } /* .card's display:flex must not beat it */
   html, body { margin:0; height:100%; }
   body {
     color:var(--fg); font:14.5px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
@@ -65,7 +66,8 @@
     #lists .list { flex:1; max-height:none; }
     main { overflow:hidden; }
     .col-scroll { overflow:auto; min-height:0; }
-    .wrap.solo { grid-template-columns:minmax(0,1fr); max-width:640px; }
+    .wrap.solo { grid-template-columns:minmax(0,1fr); max-width:760px; }
+    .col-scroll { overflow-x:hidden; }
   }
   .card { flex:none; position:relative; background:var(--card); border-radius:var(--radius); padding:16px 18px; display:flex; flex-direction:column; gap:10px;
     border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); }
@@ -88,6 +90,26 @@
   .steps li { display:flex; gap:10px; align-items:baseline; counter-increment:s; font-size:13.5px; }
   .steps li::before { content:counter(s); flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font:800 12px "Segoe UI";
     background:linear-gradient(135deg, var(--pink), var(--orange)); color:#fff; transform:translateY(5px); }
+  .steps li > * { flex:1; min-width:0; }
+  .uri { display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap; }
+  .uri code { word-break:break-all; }
+  .cidrow { display:flex; gap:8px; margin-top:8px; }
+  .cidrow input { flex:1; min-width:0; }
+  .cidrow .btn { flex:none; }
+  /* the first-run screen: only the setup, big steps, nothing else */
+  body.setup #settings, body.setup #lists, body.setup .keys { display:none !important; }
+  body.setup .wrap { grid-template-columns:minmax(0,1fr) !important; max-width:720px; height:auto !important; }
+  body.setup main { overflow:auto !important; }
+  body.setup .col-scroll { overflow:visible; }
+  body.setup #account { padding:22px 24px; gap:14px; }
+  body.setup #account h2 { font-size:15px; }
+  body.setup .steps { gap:10px; }
+  body.setup .steps li { font-size:15px; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); }
+  body.setup .steps li::before { width:28px; height:28px; font-size:14px; transform:translateY(1px); }
+  body.setup .steps li { align-items:flex-start; }
+  body.setup #account > .go { align-self:stretch !important; padding:14px; font-size:16px; }
+  .skip { align-self:center; font-size:12.5px; color:var(--dim); cursor:pointer; background:none; border:0; text-decoration:underline; }
+  .skip:hover { color:var(--fg); }
   .cidhint { font-size:12.5px; margin-top:6px; min-height:1em; }
   .cidhint.good { color:var(--green); } .cidhint.bad { color:#ff8fb1; }
   .steps b { color:var(--fg); font-weight:700; }
@@ -211,7 +233,7 @@
 const $ = id => document.getElementById(id);
 const send = o => window.ipc.postMessage(JSON.stringify(o));
 const T = {
-  en: { tag:"Your Spotify on GTA VI's radio wheel", account:"Spotify account", connected:"Connected", relogin:"Log in again", logout:"Log out",
+  en: { tag:"Your Spotify in GTA VI's radio picker", account:"Spotify account", connected:"Connected", relogin:"Log in again", logout:"Log out",
         intro:"Once, about 2 minutes: make your own free Spotify app and paste its Client ID here. The controller's playlists need it.",
         s1:"Open Spotify for Developers", s1b:"and log in with your Spotify account.",
         s2:"Click <b>Create app</b>. App name and description: anything, e.g. <b>Vice-Spotify</b>.",
@@ -219,6 +241,8 @@ const T = {
         s4:"Tick <b>Web API</b>, tick the terms checkbox, click <b>Save</b>.",
         s5:"Click <b>Settings</b> (top right), copy the <b>Client ID</b>, then click <b>Paste</b> here:",
         s6:"Click <b>Log in with Spotify</b> and press <b>Agree</b> in the browser. Done.",
+        setupTitle:"First setup: connect Spotify (once, about 2 minutes)",
+        skip:"Skip: play without the playlists (no Premium, or later)",
         paste:"📋 Paste", cidOk:"✓ Looks right", cidBad:"A Client ID is 32 letters and digits (not the Client secret).",
         login:"Log in with Spotify", waiting:"Waiting for the browser…",
         settings:"Settings", volume:"Station volume", game:"The game's start file (larp.exe or your .cmd)",
@@ -226,7 +250,7 @@ const T = {
         refresh:"↻ Refresh", clear:"Clear", liked:"Liked Songs", none:"No playlists", play:"▶  Play",
         keys:"In the car, hold <b>←</b> + <b>B</b>/<b>X</b> song · <b>Y</b> playlist · <b>RT</b>/<b>LT</b> volume",
         nomod:"vice_spotify.asi is not next to this program: put both in the game's mods folder." },
-  pl: { tag:"Twoje Spotify na kole radia w GTA VI", account:"Konto Spotify", connected:"Połączono", relogin:"Zaloguj ponownie", logout:"Wyloguj",
+  pl: { tag:"Twoje Spotify w wyborze stacji GTA VI", account:"Konto Spotify", connected:"Połączono", relogin:"Zaloguj ponownie", logout:"Wyloguj",
         intro:"Raz, około 2 minut: załóż własną, darmową aplikację Spotify i wklej tu jej Client ID. Potrzebne do playlist z pada.",
         s1:"Otwórz Spotify for Developers", s1b:"i zaloguj się swoim kontem Spotify.",
         s2:"Kliknij <b>Create app</b>. Nazwa i opis: dowolne, np. <b>Vice-Spotify</b>.",
@@ -234,6 +258,8 @@ const T = {
         s4:"Zaznacz <b>Web API</b>, zaznacz zgodę na warunki, kliknij <b>Save</b>.",
         s5:"Kliknij <b>Settings</b> (prawy górny róg), skopiuj <b>Client ID</b>, potem kliknij tu <b>Wklej</b>:",
         s6:"Kliknij <b>Zaloguj ze Spotify</b> i w przeglądarce naciśnij <b>Agree</b>. Gotowe.",
+        setupTitle:"Pierwsze uruchomienie: połącz Spotify (raz, około 2 minut)",
+        skip:"Pomiń: graj bez playlist (bez Premium albo później)",
         paste:"📋 Wklej", cidOk:"✓ Wygląda dobrze", cidBad:"Client ID to 32 litery i cyfry (nie Client secret).",
         login:"Zaloguj ze Spotify", waiting:"Czekam na przeglądarkę…",
         settings:"Ustawienia", volume:"Głośność stacji", game:"Plik startowy gry (larp.exe albo Twój .cmd)",
@@ -256,7 +282,7 @@ function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => send
 function account() {
   const hadFocus = !!document.activeElement && document.activeElement.id === 'cid';
   const a = $('account'); a.replaceChildren();
-  a.appendChild(el('h2', null, t.account));
+  a.appendChild(el('h2', null, S.logged_in ? t.account : t.setupTitle));
   if (S.logged_in) {
     const who = el('div', 'who');
     who.appendChild(el('div', 'avatar', (S.user || 'S').trim().charAt(0).toUpperCase()));
@@ -274,22 +300,25 @@ function account() {
   const ol = el('ol', 'steps');
   const html = (s) => { const x = el('span'); x.innerHTML = s; return x; }; // our own dictionary text only
   // 1: the dashboard
-  const li1 = el('li'); const s1 = el('span');
+  const li1 = el('li'); const s1 = el('div');
   const link = el('button', 'btn small', '↗ ' + t.s1); link.onclick = () => send({ cmd:'open', url:'https://developer.spotify.com/dashboard' });
-  s1.append(link, ' ' + t.s1b); li1.appendChild(s1);
+  link.style.marginRight = '6px';
+  s1.append(link, t.s1b); li1.appendChild(s1);
   // 2: create app
   const li2 = el('li'); li2.appendChild(html(t.s2));
   // 3: the redirect URI
-  const li3 = el('li'); const s3 = el('span'); s3.append(html(t.s3), ' ', el('code', null, S.redirect), ' ');
-  const cp = el('button', 'btn small', '📋 ' + t.copy); cp.onclick = () => send({ cmd:'copy', text:S.redirect }); s3.appendChild(cp); li3.appendChild(s3);
+  const li3 = el('li'); const s3 = el('div'); s3.appendChild(html(t.s3));
+  const uri = el('div', 'uri'); uri.appendChild(el('code', null, S.redirect));
+  const cp = el('button', 'btn small', '📋 ' + t.copy); cp.onclick = () => send({ cmd:'copy', text:S.redirect }); uri.appendChild(cp);
+  s3.appendChild(uri); li3.appendChild(s3);
   // 4: Web API, Save
   const li4 = el('li'); li4.appendChild(html(t.s4));
   // 5: the Client ID
-  const li5 = el('li'); const s5 = el('div'); s5.style.flex = '1'; s5.appendChild(html(t.s5));
-  const row = el('div', 'row'); row.style.flexWrap = 'nowrap'; row.style.marginTop = '8px';
+  const li5 = el('li'); const s5 = el('div'); s5.appendChild(html(t.s5));
+  const row = el('div', 'cidrow');
   const inp = el('input', 'mono'); inp.type = 'text'; inp.id = 'cid'; inp.placeholder = 'Client ID'; inp.spellcheck = false;
-  inp.value = cidDraft; inp.style.flex = '1'; inp.style.minWidth = '0';
-  const pb = el('button', 'btn', t.paste); pb.style.flex = 'none'; pb.onclick = () => send({ cmd:'paste' });
+  inp.value = cidDraft;
+  const pb = el('button', 'btn', t.paste); pb.onclick = () => send({ cmd:'paste' });
   row.append(inp, pb); s5.appendChild(row);
   const hint = el('div', 'cidhint'); s5.appendChild(hint); li5.appendChild(s5);
   // 6: log in
@@ -308,8 +337,13 @@ function account() {
   go.onclick = () => { const id = check(); if (id) send({ cmd:'login', client_id:id }); };
   check();
   a.appendChild(go);
+  if (!skipped) {
+    const sk = el('button', 'skip', t.skip); sk.onclick = () => { skipped = true; window.render(S); };
+    a.appendChild(sk);
+  }
   if (hadFocus) inp.focus();
 }
+let skipped = false; // "play without playlists": the main screen without logging in
 let cidDraft = null;
 
 function lists() {
@@ -342,6 +376,7 @@ function options() {
 
 window.render = function (state) {
   S = state; t = S.pl ? T.pl : T.en;
+  document.body.classList.toggle('setup', !S.logged_in && !skipped);
   document.documentElement.lang = S.pl ? 'pl' : 'en';
   $('tag').textContent = t.tag;
   $('lang').textContent = S.pl ? 'EN' : 'PL';

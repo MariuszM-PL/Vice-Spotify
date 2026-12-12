@@ -1,6 +1,6 @@
 [package]
 name = "vice_spotify"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Vice-Spotify: a Spotify station on GTA VI's radio wheel, with a launcher and your playlists on the controller (fork of GTA-VI-Spotify-Radio by c4k3ss)"
 license = "MIT"

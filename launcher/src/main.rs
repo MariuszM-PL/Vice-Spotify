@@ -424,9 +424,22 @@ fn main() {
     let event_loop = EventLoopBuilder::<Msg>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let mut app = App::new(proxy.clone());
-    let window = WindowBuilder::new()
+    // Big enough for the two columns with nothing to scroll (about 1180 x 940), but never past 92% of the screen's
+    // work area; centred on it.
+    let (mut w, mut h) = (1180.0_f64, 940.0_f64);
+    let mut at = None;
+    if let Some(m) = event_loop.primary_monitor() {
+        let s = m.size().to_logical::<f64>(m.scale_factor());
+        w = w.min(s.width * 0.92);
+        h = h.min(s.height * 0.88); // the taskbar
+        let p = m.position().to_logical::<f64>(m.scale_factor());
+        at = Some(tao::dpi::LogicalPosition::new(p.x + (s.width - w) / 2.0, p.y + (s.height - h) / 2.0 * 0.8));
+    }
+    let mut builder = WindowBuilder::new();
+    if let Some(at) = at { builder = builder.with_position(at); }
+    let window = builder
         .with_title("Vice-Spotify")
-        .with_inner_size(tao::dpi::LogicalSize::new(980.0, 700.0))
+        .with_inner_size(tao::dpi::LogicalSize::new(w, h))
         .with_min_inner_size(tao::dpi::LogicalSize::new(400.0, 560.0))
         .with_background_color((0x16, 0x08, 0x28, 0xff))
         .build(&event_loop)
