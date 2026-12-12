@@ -26,7 +26,7 @@ everything the original does: a **Spotify** station on the wheel, played through
 **phone panel**: a small web page served by the mod, where you pick your playlists, search Spotify, skip songs and
 set the volume while you drive.
 
-> The phone panel is in **Polish** for now. This README gives its labels in Polish with the English meaning.
+> The phone panel speaks **English and Polish**: it follows your phone's language, and the **PL/EN** button switches it.
 
 ## Features
 
@@ -38,10 +38,12 @@ set the volume while you drive.
   * search for artists, albums and playlists;
   * play/pause, next and previous, the station's volume;
   * the song that's playing now.
+* **Spotify in the background**: the Spotify app starts hidden with the game and is paused and closed when the game
+  ends (even after a crash).
 * **Follows the radio**: tune to it and Spotify plays, tune away or leave the car and it pauses.
 * **Song and artists on the wheel**: the title and the artists of what's playing, live.
-* **Skip from the controller**: hold d-pad left (the radio wheel) and press **B** for the next song, **X** for the
-  previous one.
+* **Controller**: hold d-pad left (the radio wheel) and press **B** for the next song, **X** for the previous one,
+  **Y** for the next playlist (its name shows on the wheel for a few seconds).
 * **As loud as the game's stations**: your music is matched to the game's loudness. Local files are measured and
   turned down to the same level.
 * **Album cover (optional)**: the station's icon can show the cover of the song.
@@ -54,7 +56,8 @@ set the volume while you drive.
   runtimes for that build may work through an .asi loader (untested). On any other game build the mod logs it and
   changes nothing.
 * **Windows 11**. Windows 10 is untested: capturing one app's audio needs a recent Windows.
-* The **Spotify desktop app**, signed in, running on the same PC as the game. Not the web player.
+* The **Spotify desktop app**, installed and signed in on the same PC as the game (not the web player). You don't
+  have to open it: the mod starts it hidden with the game and closes it when the game ends.
 * **For the phone panel: Spotify Premium.** Spotify only lets apps start playback on Premium accounts. Without
   Premium the station still works; you then choose music in the Spotify app itself.
 * For the phone panel: a free **Spotify developer app** (two minutes, once; see below) and a phone on the same
@@ -102,8 +105,8 @@ Start the game. In the mods folder, next to `vi_radio.asi`, you'll find **`vi_ra
 address and a 4-digit PIN, for example:
 
 ```
-Adres: http://192.168.0.10:8787
-PIN:   1234
+Address / Adres: http://192.168.0.10:8787
+PIN:             1234
 ```
 
 Open that address in your phone's browser and enter the PIN. The first time, Windows may ask whether `larp.exe` may
@@ -111,27 +114,31 @@ accept connections: allow it on **private networks**.
 
 ### 3. Enter the Client ID and log in
 
-1. The panel shows a **Pierwsza konfiguracja** (first setup) card. Paste your Client ID and tap **Zapisz** (save).
+1. The panel shows a **First setup** card. Paste your Client ID and tap **Save**.
 2. On **the PC running the game**, open **`http://127.0.0.1:8787/login`** in a browser, log in to Spotify and
    accept. This step has to be on the PC: after you log in, Spotify sends the browser back to `127.0.0.1`, which is
    the PC itself.
-3. You'll see *"Polaczono ze Spotify"* (connected). Back on the phone, your playlists appear.
+3. You'll see *"Connected to Spotify"*. Back on the phone, your playlists appear.
 
 The login is kept in `vi_radio_spotify_token.json`, so next time the panel is ready right away.
 
 ## Using it
 
-* **Pick music**: tap a playlist (or *Polubione utwory*, your Liked Songs), or search (**Szukaj**). Tick **Losowo**
-  (shuffle) first if you want it shuffled. The
+* **Pick music**: tap a playlist (or *Liked Songs*), or **Search**. Tick **Shuffle**
+  first if you want it shuffled. The
   panel starts it in the Spotify app on your PC.
 * **Hear it in the game**: tune the car radio to **Spotify**. Spotify on the PC goes quiet and the music comes from
   the car. Leave the station and Spotify pauses after a moment; come back and it resumes.
 * **Skip**: the panel's ⏮ ⏭ buttons, the controller (hold d-pad left + **B** / **X**), or your keyboard's media keys.
+* **Next playlist from the controller**: hold d-pad left + **Y**. The playlist's name and its number (e.g.
+  *Playlist 2/5*) show on the wheel for a few seconds. Which playlists: tap the **☆** next to them in the panel; with
+  none starred, Y goes through Liked Songs and all your playlists. Shuffle follows the panel's **Shuffle** setting of the
+  last playlist you started.
 * **Volume**: the panel's slider sets the station's volume in the game (0–150%).
-* The panel's badge says **gra w aucie** (playing in the car) while the car radio plays the station.
+* The panel's badge says **on air** while the car radio plays the station.
 
-The phone only controls Spotify; the sound always comes from the PC. Spotify must be running on the PC, logged in
-to the same account as the panel.
+The phone only controls Spotify; the sound always comes from the PC, through the Spotify app the mod starts hidden in
+the background (logged in to the same account as the panel). To see its window, open Spotify as usual.
 
 ## Settings
 
@@ -142,8 +149,10 @@ optional.
 |---|---|---|
 | `panel_port = 8787` | 8787 | Port of the phone panel. Change the redirect URI in your Spotify app to match. |
 | `panel_lan = false` | true | Panel only on this PC (`127.0.0.1`), not on your home network. |
+| `spotify_autostart = false` | true | Don't start the Spotify app (hidden) with the game. |
+| `spotify_close_on_exit = false` | true | Only pause Spotify when the game ends, don't close it. |
 | `album_art = true` | false | The station's icon shows the cover of the song. |
-| `controller_skip = false` | true | Turns off skipping with d-pad left + B / X. |
+| `controller_skip = false` | true | Turns off the controller buttons (d-pad left + B / X / Y). |
 | `pause_on_start = false` | true | Don't pause a Spotify that's already playing when the game world loads. |
 | `normalize_local_files = false` | true | Don't turn loud local files down. |
 | `local_files_lufs = -11` | -14 | Loudness target for local files (-11 matches Spotify's *Loud*, -19 *Quiet*). |
@@ -171,9 +180,9 @@ Everything the mod does is written to **`vi_radio.log`** next to it. Look there 
 | Music plays from the PC, not the car | The car radio isn't on the Spotify station yet. Spotify is only silenced while the station plays. |
 | Spotify stays silent on the PC after the game | It is restored on exit; after a crash, the next start puts it back. Or raise Spotify in the Windows volume mixer. |
 | Phone can't open the panel | Same Wi-Fi as the PC; allow `larp.exe` in Windows Firewall (private networks); use the address in `vi_radio_panel.txt`. |
-| *Najpierw ustaw Client ID* / *Zaloguj Spotify na komputerze* (set the Client ID / log in on the PC) | Do [step 3](#3-enter-the-client-id-and-log-in). |
+| *Set your Client ID first* / *Log in to Spotify on the PC* | Do [step 3](#3-enter-the-client-id-and-log-in). |
 | Spotify login says *INVALID_CLIENT: Invalid redirect URI* | The redirect URI in your Spotify app must be exactly `http://127.0.0.1:8787/callback` (`127.0.0.1`, not `localhost`). |
-| *Nie widze aplikacji Spotify na tym PC* (no Spotify app on this PC) when you tap a playlist | Start the Spotify app on the PC and play anything once, so Spotify lists it as a device. |
+| *No Spotify app on this PC* when you tap a playlist | The mod starts Spotify itself and waits up to 30 s. If it still fails, open Spotify on the PC, make sure you're logged in, and play anything once. |
 | Playlist doesn't start, error *Premium required* | Starting playback from apps needs Spotify Premium. |
 | The panel's PIN doesn't work | The PIN is in `vi_radio_panel.txt` (and `vi_radio.log`). After 5 wrong tries in a minute each try waits 3 s. |
 
@@ -184,10 +193,12 @@ Everything the mod does is written to **`vi_radio.log`** next to it. Look there 
 * **Spotify's volume and mute in the Windows mixer**: while the station plays, Spotify's own output is turned down
   to -80 dB and unmuted, so you only hear it through the game. It's put back when you tune away or close the game
   (the old volume is kept in `vi_radio_spotify_volume.txt` in case of a crash).
+* **The Spotify app**: started hidden with the game (if it isn't running), paused and closed when the game ends
+  (`spotify_close_on_exit = false`: only paused). A small helper process (`rundll32`) waits for the game to end to do that.
 * **Spotify's playback**, through Windows' media controls (the ones your media keys use): play, pause, skip. Song
   title and artists are read from those controls and from Spotify's window (read-only).
 * **Spotify's audio**, captured from the Spotify process only (not your other apps or the microphone).
-* **Your controller**, read-only, through XInput: to see d-pad left + B / X.
+* **Your controller**, read-only, through XInput: to see d-pad left + B / X / Y.
 * **Your local files**, read-only: Spotify's list of them is read, and each file is measured once for loudness.
 * **The network**:
   * a small web server for the phone panel on port 8787, on your local network (or this PC only with

@@ -47,7 +47,7 @@ fn save(a: &Auth) {
 
 pub fn set_client_id(id: &str) -> Result<(), String> {
     let id = id.trim();
-    if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) { return Err("Client ID to 32 znaki (cyfry i litery a-f)".into()); }
+    if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) { return Err(crate::panel::tr("A Client ID is 32 characters (digits and letters a-f)", "Client ID to 32 znaki (cyfry i litery a-f)")); }
     let mut a = AUTH.lock().map_err(|_| "lock")?;
     if a.client_id != id { a.client_id = id.to_string(); a.refresh.clear(); a.access.clear(); a.until = None; a.user.clear(); }
     save(&a);
@@ -95,7 +95,7 @@ fn enc(s: &str) -> String {
 pub fn login_url() -> Result<String, String> {
     use sha2::{Digest, Sha256};
     let mut a = AUTH.lock().map_err(|_| "lock")?;
-    if a.client_id.is_empty() { return Err("Najpierw wklej Client ID w panelu".into()); }
+    if a.client_id.is_empty() { return Err(crate::panel::tr("Paste your Client ID in the panel first", "Najpierw wklej Client ID w panelu")); }
     let verifier = b64url(&random_bytes(48));
     let state = b64url(&random_bytes(12));
     let challenge = b64url(&Sha256::digest(verifier.as_bytes()));
@@ -128,8 +128,8 @@ fn token_request(form: &str) -> Result<Value, String> {
 pub fn finish_login(code: &str, state: &str) -> Result<String, String> {
     let (cid, verifier) = {
         let mut a = AUTH.lock().map_err(|_| "lock")?;
-        let Some((st, ver)) = a.pending.take() else { return Err("Brak rozpoczetego logowania (otworz /login jeszcze raz)".into()) };
-        if st != state { return Err("Niezgodny parametr state (otworz /login jeszcze raz)".into()); }
+        let Some((st, ver)) = a.pending.take() else { return Err(crate::panel::tr("No login in progress (open /login again)", "Brak rozpoczetego logowania (otworz /login jeszcze raz)")) };
+        if st != state { return Err(crate::panel::tr("State mismatch (open /login again)", "Niezgodny parametr state (otworz /login jeszcze raz)")); }
         (a.client_id.clone(), ver)
     };
     let v = token_request(&format!("grant_type=authorization_code&code={}&redirect_uri={}&client_id={}&code_verifier={}",

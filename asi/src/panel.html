@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a0a2e">
-<title>Vice Radio • Spotify</title>
+<title>Vice-Spotify</title>
 <style>
   :root {
     --night:#140726; --violet:#2a0f45; --plum:#4a1259; --pink:#ff3ea5; --hot:#ff2e7e; --orange:#ff9a3c; --sun:#ffd166;
@@ -71,6 +71,9 @@
   code { background:rgba(10,4,20,.7); border:1px solid rgba(255,255,255,.12); border-radius:6px; padding:1px 5px; color:var(--cyan); font-size:12px; word-break:break-all; }
   a { color:var(--cyan); }
   .hidden { display:none !important; }
+  .star { flex:none; width:36px; height:36px; border-radius:50%; border:0; background:transparent; color:var(--dim); font-size:20px; }
+  .star.on { color:var(--sun); text-shadow:0 0 10px rgba(255,209,102,.6); }
+  .lang { background:transparent; border:1px solid rgba(255,255,255,.22); color:var(--dim); border-radius:99px; font-size:11px; padding:3px 8px; margin-left:6px; }
   #login { position:fixed; inset:0; display:none; place-items:center; padding:16px; z-index:20;
            background:linear-gradient(180deg,var(--night),var(--plum)); }
   #login .card { width:min(340px,100%); text-align:center; }
@@ -79,16 +82,16 @@
 </head>
 <body>
 <div id="login"><div class="card">
-  <div class="logo" style="margin-bottom:6px">Vice Radio</div>
-  <p class="note">Wpisz PIN z pliku <b>vi_radio_panel.txt</b> (folder moda, obok vi_radio.asi).</p>
+  <div class="logo" style="margin-bottom:6px">Vice-Spotify</div>
+  <p class="note" data-t="pinHelp"></p>
   <input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
   <div style="height:10px"></div>
-  <button class="btn pink" id="pinok" style="width:100%">Wejdz</button>
+  <button class="btn pink" id="pinok" style="width:100%" data-t="enter"></button>
   <div class="msg err" id="pinerr"></div>
 </div></div>
 
 <div class="wrap">
-  <div class="brand"><div class="logo">Vice Radio<small>SPOTIFY</small></div><span class="chip" id="onair">stacja wyl.</span></div>
+  <div class="brand"><div class="logo">Vice<small>SPOTIFY</small></div><div><span class="chip" id="onair"></span><button class="lang" id="lang"></button></div></div>
 
   <div class="card">
     <div class="now">
@@ -96,49 +99,87 @@
       <div class="meta"><div class="title" id="title">—</div><div class="artist" id="artist"></div></div>
     </div>
     <div class="ctl">
-      <button id="prev" aria-label="Poprzedni">⏮</button>
-      <button id="toggle" class="big" aria-label="Graj / pauza">▶</button>
-      <button id="next" aria-label="Nastepny">⏭</button>
+      <button id="prev" aria-label="Previous">⏮</button>
+      <button id="toggle" class="big" aria-label="Play / pause">▶</button>
+      <button id="next" aria-label="Next">⏭</button>
     </div>
     <div class="vol">🔈 <input type="range" id="vol" min="0" max="150" step="5"> <span id="volv" style="width:38px;text-align:right"></span></div>
   </div>
 
   <div class="card hidden" id="setup-client">
-    <h3>Pierwsza konfiguracja</h3>
-    <div class="note">Lista playlist potrzebuje Twojej wlasnej, darmowej aplikacji Spotify (2 minuty, raz):</div>
+    <h3 data-t="setupTitle"></h3>
+    <div class="note" data-t="setupIntro"></div>
     <ol>
-      <li>Wejdz na <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> i zaloguj sie.</li>
-      <li><b>Create app</b>: nazwa dowolna (np. Vice Radio), opis dowolny.</li>
-      <li>Redirect URI: <code id="redir"></code> <button class="btn ghost small" id="copyredir">Kopiuj</button></li>
-      <li>Zaznacz <b>Web API</b>, zaakceptuj warunki, <b>Save</b>.</li>
-      <li>W <b>Settings</b> skopiuj <b>Client ID</b> i wklej ponizej.</li>
+      <li><span data-t="s1a"></span> <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> <span data-t="s1b"></span></li>
+      <li><b>Create app</b>: <span data-t="s2"></span></li>
+      <li>Redirect URI: <code id="redir"></code> <button class="btn ghost small" id="copyredir" data-t="copy"></button></li>
+      <li data-t="s4" data-html></li>
+      <li data-t="s5" data-html></li>
     </ol>
-    <div class="row"><input type="text" id="cid" placeholder="Client ID (32 znaki)" autocomplete="off" spellcheck="false"><button class="btn" id="cidok">Zapisz</button></div>
+    <div class="row"><input type="text" id="cid" data-ph="cidPh" autocomplete="off" spellcheck="false"><button class="btn" id="cidok" data-t="save"></button></div>
     <div class="msg" id="cidmsg"></div>
   </div>
 
   <div class="card hidden" id="setup-login">
-    <h3>Polacz ze Spotify</h3>
+    <h3 data-t="connectTitle"></h3>
     <div class="note" id="loginnote"></div>
     <div class="msg" id="loginmsg"></div>
   </div>
 
   <div class="card hidden" id="lib">
-    <div class="row"><input type="search" id="sq" placeholder="Szukaj: wykonawca, playlista, album"><button class="btn" id="sgo">Szukaj</button></div>
+    <div class="row"><input type="search" id="sq" data-ph="searchPh"><button class="btn" id="sgo" data-t="search"></button></div>
     <div class="row tools">
-      <label class="sw"><input type="checkbox" id="shuf"> Losowo</label>
-      <button class="btn ghost small" id="mylists">Moje playlisty</button>
+      <label class="sw"><input type="checkbox" id="shuf"> <span data-t="shuffle"></span></label>
+      <button class="btn ghost small" id="mylists" data-t="myLists"></button>
     </div>
+    <div class="note" data-t="padHint" style="margin-top:8px"></div>
     <div class="msg" id="smsg"></div>
-    <h3 id="slh" style="margin-top:8px">Moje playlisty</h3>
+    <h3 id="slh" style="margin-top:8px"></h3>
     <div class="list" id="slist"></div>
   </div>
 
-  <div class="note" style="text-align:center;padding:0 8px">Muzyka gra z aplikacji Spotify na komputerze (musi byc uruchomiona) i leci przez stacje „Spotify” w aucie.</div>
+  <div class="note" style="text-align:center;padding:0 8px" data-t="footer"></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
+const L = {
+  en: {
+    pinHelp: 'Enter the PIN from <b>vi_radio_panel.txt</b> (the mod folder, next to vi_radio.asi).', enter: 'Enter', badPin: 'Wrong PIN',
+    onAir: 'on air', off: 'station off', setupTitle: 'First setup',
+    setupIntro: 'Your playlists need your own free Spotify app (2 minutes, once):',
+    s1a: 'Go to', s1b: 'and log in.', s2: 'any name (e.g. Vice-Spotify) and description.', copy: 'Copy', copied: 'Redirect URI copied',
+    s4: 'Tick <b>Web API</b>, accept the terms, <b>Save</b>.', s5: 'In <b>Settings</b> copy the <b>Client ID</b> and paste it below.',
+    cidPh: 'Client ID (32 characters)', save: 'Save', saved: 'Saved.', connectTitle: 'Connect to Spotify', loginBtn: 'Log in with Spotify',
+    loginFar1: 'On the PC running the game open this in a browser: ', loginFar2: ' and accept. (Spotify returns to 127.0.0.1, so this works only on that PC — once.)',
+    searchPh: 'Search: artist, playlist, album', search: 'Search', shuffle: 'Shuffle', myLists: 'My playlists',
+    results: 'Results: ', loading: 'Loading…', searching: 'Searching…', nothing: 'Nothing found', starting: 'Starting: ', on: 'on',
+    tracks: 'tracks', padHint: '★ = playlists for the controller: hold d-pad left (radio wheel) + Y for the next one. None starred: all of them.', padOn: 'Added to the controller list', padOff: 'Removed from the controller list', footer: 'Music plays from the Spotify app on the PC (it must be running) through the “Spotify” station in the car.',
+    err: 'error '
+  },
+  pl: {
+    pinHelp: 'Wpisz PIN z pliku <b>vi_radio_panel.txt</b> (folder moda, obok vi_radio.asi).', enter: 'Wejdź', badPin: 'Zły PIN',
+    onAir: 'gra w aucie', off: 'stacja wył.', setupTitle: 'Pierwsza konfiguracja',
+    setupIntro: 'Lista playlist potrzebuje Twojej własnej, darmowej aplikacji Spotify (2 minuty, raz):',
+    s1a: 'Wejdź na', s1b: 'i zaloguj się.', s2: 'nazwa i opis dowolne (np. Vice-Spotify).', copy: 'Kopiuj', copied: 'Skopiowano Redirect URI',
+    s4: 'Zaznacz <b>Web API</b>, zaakceptuj warunki, <b>Save</b>.', s5: 'W <b>Settings</b> skopiuj <b>Client ID</b> i wklej poniżej.',
+    cidPh: 'Client ID (32 znaki)', save: 'Zapisz', saved: 'Zapisano.', connectTitle: 'Połącz ze Spotify', loginBtn: 'Zaloguj ze Spotify',
+    loginFar1: 'Na komputerze z grą otwórz w przeglądarce: ', loginFar2: ' i zaakceptuj. (Spotify wraca na adres 127.0.0.1, więc logowanie działa tylko na tym PC — raz.)',
+    searchPh: 'Szukaj: wykonawca, playlista, album', search: 'Szukaj', shuffle: 'Losowo', myLists: 'Moje playlisty',
+    results: 'Wyniki: ', loading: 'Ładowanie…', searching: 'Szukam…', nothing: 'Nic nie znaleziono', starting: 'Włączam: ', on: 'na',
+    tracks: 'utw.', padHint: '★ = playlisty dla pada: trzymaj d-pad w lewo (koło radia) + Y, by włączyć następną. Bez gwiazdek: wszystkie.', padOn: 'Dodano do listy pada', padOff: 'Usunięto z listy pada', footer: 'Muzyka gra z aplikacji Spotify na komputerze (musi być uruchomiona) i leci przez stację „Spotify” w aucie.',
+    err: 'błąd '
+  }
+};
+let LANG = localStorage.getItem('vi_lang') || ((navigator.language || 'en').toLowerCase().startsWith('pl') ? 'pl' : 'en');
+const t = k => L[LANG][k] ?? L.en[k] ?? k;
+// texts from the page's own dictionary only (no data from the network goes through innerHTML)
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-t]').forEach(e => { if (e.hasAttribute('data-html') || /<b>/.test(t(e.dataset.t))) e.innerHTML = t(e.dataset.t); else e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
+  $('lang').textContent = LANG === 'pl' ? 'EN' : 'PL';
+}
 let PIN = localStorage.getItem('vi_pin') || '';
 let ST = null, volTouch = 0, timer = null, libLoaded = false;
 
@@ -147,12 +188,12 @@ function thumb(url, glyph) { const t = el('div', 'thumb'); if (url && /^https:\/
 function msg(id, text, err) { const m = $(id); m.textContent = text || ''; m.className = 'msg' + (err ? ' err' : ''); }
 
 async function api(path, body) {
-  const o = { headers: { 'X-Pin': PIN } };
+  const o = { headers: { 'X-Pin': PIN, 'X-Lang': LANG } };
   if (body !== undefined) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
   const r = await fetch(path, o);
-  if (r.status === 401) { showLogin('Zly PIN'); throw new Error('PIN'); }
+  if (r.status === 401) { showLogin(t('badPin')); throw new Error('PIN'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || ('blad ' + r.status)); e.setup = j.setup; throw e; }
+  if (!r.ok) { const e = new Error(j.error || (t('err') + r.status)); e.setup = j.setup; throw e; }
   return j;
 }
 
@@ -169,7 +210,7 @@ function render() {
   const g = s.song, sp = s.spotify;
   $('title').textContent = g.title || '—';
   $('artist').textContent = [g.artist, g.album].filter(Boolean).join(' • ');
-  $('onair').textContent = s.station_on ? 'gra w aucie' : 'stacja wyl.';
+  $('onair').textContent = s.station_on ? t('onAir') : t('off');
   $('onair').className = 'chip' + (s.station_on ? ' on' : '');
   $('toggle').textContent = g.playing ? '⏸' : '▶';
   $('disc').classList.toggle('spin', !!g.playing);
@@ -183,8 +224,8 @@ function render() {
     const login = sp.redirect.replace('/callback', '/login');
     const here = location.hostname === '127.0.0.1';
     const n = $('loginnote'); n.replaceChildren();
-    if (here) { const a = el('a', 'btn', 'Zaloguj ze Spotify'); a.href = '/login'; a.style.display = 'inline-block'; a.style.textDecoration = 'none'; n.appendChild(a); }
-    else { n.append('Na komputerze z gra otworz w przegladarce: '); n.appendChild(el('code', null, login)); n.append(' i zaakceptuj. (Spotify wraca na adres 127.0.0.1, wiec logowanie dziala tylko na tym PC — raz.)'); }
+    if (here) { const a = el('a', 'btn', t('loginBtn')); a.href = '/login'; a.style.display = 'inline-block'; a.style.textDecoration = 'none'; n.appendChild(a); }
+    else { n.append(t('loginFar1')); n.appendChild(el('code', null, login)); n.append(t('loginFar2')); }
   }
   const ready = sp.client_id && sp.logged_in;
   $('lib').classList.toggle('hidden', !ready);
@@ -194,38 +235,51 @@ function render() {
 
 async function refresh() { try { ST = await api('/api/state'); render(); } catch (e) {} }
 
-$('copyredir').onclick = () => { navigator.clipboard?.writeText($('redir').textContent).then(() => msg('cidmsg', 'Skopiowano Redirect URI')); };
+$('copyredir').onclick = () => { navigator.clipboard?.writeText($('redir').textContent).then(() => msg('cidmsg', t('copied'))); };
 $('cidok').onclick = async () => {
-  try { await api('/api/spotify/client', { id: $('cid').value.trim() }); msg('cidmsg', 'Zapisano.'); refresh(); }
+  try { await api('/api/spotify/client', { id: $('cid').value.trim() }); msg('cidmsg', t('saved')); refresh(); }
   catch (e) { msg('cidmsg', e.message, true); }
 };
 
 function ctxRow(p) {
   const it = el('div', 'item');
   it.appendChild(thumb(p.image, p.uri === 'vi:liked' ? '♥' : '♫'));
-  const t = el('div', 't'); t.appendChild(el('div', 'n', p.name));
-  const sub = [p.kind, p.sub || p.owner, p.count != null ? p.count + ' utw.' : ''].filter(Boolean).join(' • ');
-  if (sub) t.appendChild(el('div', 's', sub));
-  it.appendChild(t);
+  const tx = el('div', 't'); tx.appendChild(el('div', 'n', p.name));
+  const sub = [p.kind, p.sub || p.owner, p.count != null ? p.count + ' ' + t('tracks') : ''].filter(Boolean).join(' • ');
+  if (sub) tx.appendChild(el('div', 's', sub));
+  it.appendChild(tx);
+  const onPad = () => !!(ST && ST.pad && ST.pad.some(x => x.uri === p.uri));
+  const st = el('button', 'star' + (onPad() ? ' on' : ''), onPad() ? '★' : '☆');
+  st.setAttribute('aria-label', 'controller list');
+  st.onclick = ev => {
+    ev.stopPropagation();
+    const on = !onPad();
+    api('/api/pad', { uri: p.uri, name: p.name, on }).then(() => {
+      if (ST) { ST.pad = (ST.pad || []).filter(x => x.uri !== p.uri); if (on) ST.pad.push({ uri: p.uri, name: p.name }); }
+      st.className = 'star' + (on ? ' on' : ''); st.textContent = on ? '★' : '☆';
+      msg('smsg', t(on ? 'padOn' : 'padOff') + ': ' + p.name);
+    }).catch(e => msg('smsg', e.message, true));
+  };
+  it.appendChild(st);
   it.onclick = () => {
-    msg('smsg', 'Wlaczam: ' + p.name + '…');
+    msg('smsg', t('starting') + p.name + '…');
     api('/api/spotify/play', { uri: p.uri, name: p.name, shuffle: $('shuf').checked })
-      .then(j => { msg('smsg', '▶ ' + p.name + ' (na ' + j.device + ')'); setTimeout(refresh, 800); })
+      .then(j => { msg('smsg', '▶ ' + p.name + ' (' + t('on') + ' ' + j.device + ')'); setTimeout(refresh, 800); })
       .catch(e => msg('smsg', e.message, true));
   };
   return it;
 }
 async function myLists() {
-  $('slh').textContent = 'Moje playlisty';
-  const l = $('slist'); l.replaceChildren(el('div', 'note', 'Ladowanie…'));
+  $('slh').textContent = t('myLists');
+  const l = $('slist'); l.replaceChildren(el('div', 'note', t('loading')));
   try { const j = await api('/api/spotify/playlists'); l.replaceChildren(...j.items.map(ctxRow)); }
   catch (e) { l.replaceChildren(el('div', 'note', e.message)); if (e.setup) refresh(); }
 }
 async function spSearch() {
   const q = $('sq').value.trim(); if (!q) return myLists();
-  $('slh').textContent = 'Wyniki: ' + q;
-  const l = $('slist'); l.replaceChildren(el('div', 'note', 'Szukam…'));
-  try { const j = await api('/api/spotify/search?q=' + encodeURIComponent(q)); l.replaceChildren(...(j.items.length ? j.items.map(ctxRow) : [el('div', 'note', 'Nic nie znaleziono')])); }
+  $('slh').textContent = t('results') + q;
+  const l = $('slist'); l.replaceChildren(el('div', 'note', t('searching')));
+  try { const j = await api('/api/spotify/search?q=' + encodeURIComponent(q)); l.replaceChildren(...(j.items.length ? j.items.map(ctxRow) : [el('div', 'note', t('nothing'))])); }
   catch (e) { l.replaceChildren(el('div', 'note', e.message)); }
 }
 $('sgo').onclick = spSearch; $('sq').addEventListener('keydown', e => { if (e.key === 'Enter') spSearch(); });
@@ -243,6 +297,8 @@ async function init() {
   render();
   if (!timer) timer = setInterval(refresh, 1500);
 }
+$('lang').onclick = () => { LANG = LANG === 'pl' ? 'en' : 'pl'; localStorage.setItem('vi_lang', LANG); applyLang(); render(); if (libLoaded && !$('sq').value.trim()) myLists(); };
+applyLang();
 if (!PIN) showLogin(); else init();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 </script>

@@ -336,7 +336,7 @@ pub fn stats() -> String {
 
 // ---- Spotify's own output (runs on the link thread; COM initialized there) ----
 
-fn vol_file() -> std::path::PathBuf { crate::our_dir().join("vi_radio_spotify_volume.txt") }
+pub(crate) fn vol_file() -> std::path::PathBuf { crate::our_dir().join("vi_radio_spotify_volume.txt") }
 
 pub(crate) fn spotify_pids() -> Vec<u32> {
     use windows_sys::Win32::Foundation::CloseHandle;

@@ -1,7 +1,8 @@
-//! Controller skip: hold d-pad left (the radio wheel) and press B for Spotify's next song, X to go back. Read
+//! Controller skip: hold d-pad left (the radio wheel) and press B for Spotify's next song, X to go back, Y for the next
+//! playlist (Vice-Spotify, plus.rs). Read
 //! straight from the controller through XInput (as larp reads it), only while the game window is in front; link.rs
 //! acts on a press only while the player's car radio plays our station. `controller_skip = false` in vi_radio.toml
-//! turns it off. The game sees the buttons too (with the wheel open X and B do nothing there).
+//! turns it off. The game sees the buttons too (with the wheel open X, B and Y do nothing there).
 
 use crate::log;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +19,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindow
 const DPAD_LEFT: u16 = 0x0004;
 const B: u16 = 0x2000;
 const X: u16 = 0x4000;
+const Y: u16 = 0x8000;
 /// A press waits this long for link.rs (a busy tick can take a moment); older ones are dropped, never acted on late.
 const FRESH: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(10);
@@ -25,7 +27,7 @@ const POLL: Duration = Duration::from_millis(10);
 const SCAN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Skip { Next, Previous }
+pub enum Skip { Next, Previous, Playlist }
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
@@ -107,12 +109,12 @@ fn game_in_front() -> bool {
 fn skips(last: u16, now: u16) -> impl Iterator<Item = Skip> {
     let down = now & !last;
     let held = now & DPAD_LEFT != 0;
-    [(B, Skip::Next), (X, Skip::Previous)].into_iter().filter(move |&(bit, _)| held && down & bit != 0).map(|(_, s)| s)
+    [(B, Skip::Next), (X, Skip::Previous), (Y, Skip::Playlist)].into_iter().filter(move |&(bit, _)| held && down & bit != 0).map(|(_, s)| s)
 }
 
 fn run() {
     let Some((module, get)) = xinput() else { log("pad: XInput not found; no controller skip"); return };
-    log("pad: hold d-pad left (radio wheel) and press B = next song, X = previous");
+    log("pad: hold d-pad left (radio wheel) and press B = next song, X = previous, Y = next playlist");
     let mut last = [0u16; 4];
     let mut connected = [false; 4];
     let mut next_scan = Instant::now();
@@ -162,5 +164,7 @@ mod tests {
         assert_eq!(v(DPAD_LEFT | X, DPAD_LEFT | X), vec![]);           // held: once, not every poll
         assert_eq!(v(X, DPAD_LEFT | X), vec![]);                       // X first, then the wheel: not a new press
         assert_eq!(v(DPAD_LEFT, DPAD_LEFT | X | B), vec![Skip::Next, Skip::Previous]);
+        assert_eq!(v(DPAD_LEFT, DPAD_LEFT | Y), vec![Skip::Playlist]);
+        assert_eq!(v(0, Y), vec![]);
     }
 }

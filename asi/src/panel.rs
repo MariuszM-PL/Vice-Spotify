@@ -19,6 +19,22 @@ static PIN: Mutex<String> = Mutex::new(String::new());
 static BAD: AtomicU32 = AtomicU32::new(0);
 static BAD_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 
+thread_local! {
+    /// The language of the request this panel thread is answering: Polish or English.
+    static LANG_PL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Text in the request's language (the panel sends X-Lang; a browser opening /login sends Accept-Language).
+pub fn tr(en: &str, pl: &str) -> String { if LANG_PL.with(|l| l.get()) { pl.to_string() } else { en.to_string() } }
+
+fn wants_polish(rq: &Request) -> bool {
+    let h = |name: &'static str| rq.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().trim().to_ascii_lowercase());
+    match h("X-Lang") {
+        Some(l) if !l.is_empty() => l.starts_with("pl"),
+        _ => h("Accept-Language").map(|l| l.starts_with("pl")).unwrap_or(false),
+    }
+}
+
 /// "http://192.168.1.20:8787" (what the wheel and the log show).
 pub fn address() -> String { ADDRESS.lock().map(|a| a.clone()).unwrap_or_default() }
 
@@ -42,7 +58,9 @@ pub fn start(port: u16, lan: bool, pin: &str) {
     if let Ok(mut a) = ADDRESS.lock() { *a = addr.clone(); }
     log(&format!("panel: {addr}  PIN {pin}{}", if lan { "  (open it on a phone in the same Wi-Fi)" } else { "  (this PC only)" }));
     let _ = std::fs::write(crate::our_dir().join("vi_radio_panel.txt"),
-        format!("Panel radia GTA VI\r\n\r\nAdres: {addr}\r\nPIN:   {pin}\r\n\r\nOtworz adres w telefonie podlaczonym do tej samej sieci Wi-Fi.\r\n\
+        format!("Vice-Spotify phone panel / panel na telefon\r\n\r\nAddress / Adres: {addr}\r\nPIN:             {pin}\r\n\r\n\
+                 Open the address on a phone in the same Wi-Fi.\r\nOtworz adres w telefonie podlaczonym do tej samej sieci Wi-Fi.\r\n\r\n\
+                 First run: Windows may ask to allow larp.exe through the firewall - allow it on private networks.\r\n\
                  Pierwsze uruchomienie: Windows moze zapytac o zgode zapory dla larp.exe - zezwol na sieci prywatne.\r\n"));
     for i in 0..4 {
         let s = server.clone();
@@ -70,10 +88,11 @@ fn login_addr() -> String { connect::redirect_uri().replace("/callback", "/login
 
 fn html(rq: Request, code: u16, msg: &str) {
     let esc = msg.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let page = format!("<!DOCTYPE html><html lang=\"pl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-        <title>Spotify w GTA VI</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#1b0933,#3a0f4f 55%,#ff3e8a 140%);\
+    let lang = if tr("en", "pl") == "pl" { "pl" } else { "en" };
+    let page = format!("<!DOCTYPE html><html lang=\"{lang}\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+        <title>Vice-Spotify</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#1b0933,#3a0f4f 55%,#ff3e8a 140%);\
         color:#fff;font:16px system-ui,sans-serif\"><div style=\"max-width:420px;padding:24px;border-radius:18px;background:rgba(15,8,30,.8);border:1px solid #ff3ea5\">\
-        <h2 style=\"margin:0 0 8px;color:#1ed760\">Spotify w GTA VI</h2><p>{esc}</p></div></body></html>");
+        <h2 style=\"margin:0 0 8px;color:#1ed760\">Vice-Spotify</h2><p>{esc}</p></div></body></html>");
     let _ = rq.respond(Response::from_string(page).with_status_code(code)
         .with_header(Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap()));
 }
@@ -119,6 +138,8 @@ fn serve(mut rq: Request) {
     let url = rq.url().to_string();
     let path = url.split('?').next().unwrap_or("").to_string();
     let method = rq.method().clone();
+    let pl = wants_polish(&rq);
+    LANG_PL.with(|l| l.set(pl));
     if method == Method::Get && (path == "/" || path == "/index.html") {
         let r = Response::from_string(PAGE)
             .with_header(Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap())
@@ -129,7 +150,7 @@ fn serve(mut rq: Request) {
     if method == Method::Get && (path == "/login" || path == "/callback") {
         // only from a browser on this PC: Spotify sends the browser back to 127.0.0.1
         let local = rq.remote_addr().map(|a| a.ip().is_loopback()).unwrap_or(false);
-        if !local { html(rq, 403, &format!("Logowanie Spotify otworz w przegladarce na komputerze z gra: {}", login_addr())); return; }
+        if !local { html(rq, 403, &format!("{} {}", tr("Open the Spotify login in a browser on the PC running the game:", "Logowanie Spotify otworz w przegladarce na komputerze z gra:"), login_addr())); return; }
         if path == "/login" {
             match connect::login_url() {
                 Ok(u) => { let _ = rq.respond(Response::empty(302).with_header(Header::from_bytes(&b"Location"[..], u.as_bytes()).unwrap())); }
@@ -139,9 +160,12 @@ fn serve(mut rq: Request) {
             let err = query(&url, "error");
             let r = if !err.is_empty() { Err(format!("Spotify: {err}")) } else { connect::finish_login(&query(&url, "code"), &query(&url, "state")) };
             match r {
-                Ok(user) => html(rq, 200, &format!("Polaczono ze Spotify{}. Mozesz zamknac te karte i wrocic do panelu w telefonie.",
-                                                   if user.is_empty() { String::new() } else { format!(" jako {user}") })),
-                Err(e) => html(rq, 400, &format!("Logowanie nie udalo sie: {e}")),
+                Ok(user) => {
+                    let who = if user.is_empty() { String::new() } else { format!(" {} {user}", tr("as", "jako")) };
+                    html(rq, 200, &format!("{}{who}. {}", tr("Connected to Spotify", "Polaczono ze Spotify"),
+                                           tr("You can close this tab and go back to the panel on your phone.", "Mozesz zamknac te karte i wrocic do panelu w telefonie.")))
+                }
+                Err(e) => html(rq, 400, &format!("{} {e}", tr("Login failed:", "Logowanie nie udalo sie:"))),
             }
         }
         return;
@@ -173,6 +197,11 @@ fn serve(mut rq: Request) {
             if !(uri.starts_with("spotify:") || uri == "vi:liked") { (400, json!({"error": "uri"})) }
             else { spotify_play(&uri, &bs("name"), bb("shuffle")) }
         }
+        (Method::Post, "/api/pad") => {
+            let uri = bs("uri");
+            if !(uri.starts_with("spotify:") || uri == "vi:liked") { (400, json!({"error": "uri"})) }
+            else { plus::set_pad(&uri, &bs("name"), bb("on")); (200, json!({"ok": true})) }
+        }
         (Method::Post, "/api/spotify/logout") => { connect::logout(); (200, json!({"ok": true})) }
         (Method::Post, "/api/spotify/client") => match connect::set_client_id(&bs("id")) {
             Ok(()) => (200, json!({"ok": true})),
@@ -186,11 +215,12 @@ fn serve(mut rq: Request) {
 fn state() -> Value {
     let g = plus::song();
     let st = connect::status();
-    let (last_ctx, vol) = plus::with_settings(|x| (x.last_context.clone(), x.volume)).unwrap_or_default();
+    let (last_ctx, vol, pad) = plus::with_settings(|x| (x.last_context.clone(), x.volume, x.pad_list.clone())).unwrap_or_default();
     json!({
         "station_on": crate::inject::feeding(),
         "song": {"title": g.title, "artist": g.artist, "album": g.album, "playing": g.playing},
         "volume": vol,
+        "pad": pad.iter().map(|(u, n)| json!({"uri": u, "name": n})).collect::<Vec<_>>(),
         "spotify": {"client_id": st.client_id, "logged_in": st.logged_in, "user": st.user, "redirect": connect::redirect_uri(),
                     "last": last_ctx.map(|(u, n, sh)| json!({"uri": u, "name": n, "shuffle": sh}))},
     })
@@ -210,7 +240,7 @@ pub fn web_get(token: &str, url: &str) -> Result<Value, String> {
     let code = resp.status().as_u16();
     let mut s = String::new();
     resp.into_body().into_reader().take(8 << 20).read_to_string(&mut s).map_err(|e| e.to_string())?;
-    if code == 429 { return Err("Spotify: za duzo zapytan, sprobuj za chwile".into()); }
+    if code == 429 { return Err(tr("Spotify: too many requests, try again in a moment", "Spotify: za duzo zapytan, sprobuj za chwile")); }
     if code >= 400 { return Err(format!("Spotify {code}: {}", s.chars().take(200).collect::<String>())); }
     serde_json::from_str(&s).map_err(|e| e.to_string())
 }
@@ -244,21 +274,39 @@ fn pc_device(token: &str) -> Result<(String, String), String> {
     let names: Vec<String> = devs.iter().map(|d| format!("{} ({})", field(d, "name"), field(d, "type"))).collect();
     match pick {
         Some(d) => Ok((field(d, "id"), field(d, "name"))),
-        None => Err(format!("Nie widze aplikacji Spotify na tym PC - uruchom ja (urzadzenia konta: {})",
-                            if names.is_empty() { "brak".to_string() } else { names.join(", ") })),
+        None => Err(format!("{} ({}: {})",
+                            tr("No Spotify app on this PC - start it and play anything once", "Nie widze aplikacji Spotify na tym PC - uruchom ja i pusc cokolwiek"),
+                            tr("devices on the account", "urzadzenia konta"),
+                            if names.is_empty() { tr("none", "brak") } else { names.join(", ") })),
     }
 }
 
 /// Start a playlist / album / artist on the Spotify app of this PC; the station then plays that app.
+/// For the controller's next playlist (plus.rs).
+pub fn play_for_pad(uri: &str, name: &str, shuffle: bool) -> (u16, Value) { spotify_play(uri, name, shuffle) }
+pub fn playlists_for_pad() -> (u16, Value) { spotify_playlists() }
+
 fn spotify_play(uri: &str, name: &str, shuffle: bool) -> (u16, Value) {
     let token = match need_token() { Ok(t) => t, Err(e) => return e };
-    let (id, dev) = match pc_device(&token) { Ok(d) => d, Err(e) => return (409, json!({"error": e})) };
+    // Spotify not running: start it (hidden) and wait for it to show up as a device
+    let found = match pc_device(&token) {
+        Ok(d) => Ok(d),
+        Err(_) if !crate::spotify_app::running() && crate::spotify_app::ensure_running("a playlist picked in the panel") => {
+            let t0 = Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_secs(2));
+                match pc_device(&token) { Ok(d) => break Ok(d), Err(e2) if t0.elapsed() > Duration::from_secs(30) => break Err(e2), Err(_) => {} }
+            }
+        }
+        Err(e) => Err(e),
+    };
+    let (id, dev) = match found { Ok(d) => d, Err(e) => return (409, json!({"error": e})) };
     // liked songs are no context the Web API can start: the latest 50 go as a track list
     let body = if uri == "vi:liked" {
         let v = match web_get(&token, "https://api.spotify.com/v1/me/tracks?limit=50") { Ok(v) => v, Err(e) => return (502, json!({"error": e})) };
         let uris: Vec<String> = v.get("items").and_then(|i| i.as_array()).into_iter().flatten()
             .filter_map(|it| it.get("track").and_then(|t| t.get("uri")).and_then(|u| u.as_str()).map(str::to_string)).collect();
-        if uris.is_empty() { return (404, json!({"error": "Brak polubionych utworow"})); }
+        if uris.is_empty() { return (404, json!({"error": tr("No liked songs", "Brak polubionych utworow")})); }
         json!({"uris": uris}).to_string()
     } else { json!({"context_uri": uri}).to_string() };
     if let Err(e) = web_put(&token, &format!("https://api.spotify.com/v1/me/player/play?device_id={}", url_encode(&id)), &body) {
@@ -279,14 +327,14 @@ fn img(v: &Value) -> String {
 
 fn need_token() -> Result<String, (u16, Value)> {
     let st = connect::status();
-    if !st.client_id { return Err((409, json!({"error": "Najpierw ustaw Client ID (instrukcja wyzej)", "setup": "client"}))); }
-    if !st.logged_in { return Err((409, json!({"error": format!("Zaloguj Spotify na komputerze z gra: otworz tam {}", login_addr()), "setup": "login"}))); }
-    connect::web_token().ok_or((502, json!({"error": "Brak tokenu Spotify (zaloguj sie jeszcze raz na komputerze)", "setup": "login"})))
+    if !st.client_id { return Err((409, json!({"error": tr("Set your Client ID first (steps above)", "Najpierw ustaw Client ID (instrukcja wyzej)"), "setup": "client"}))); }
+    if !st.logged_in { return Err((409, json!({"error": format!("{} {}", tr("Log in to Spotify on the PC running the game: open", "Zaloguj Spotify na komputerze z gra: otworz tam"), login_addr()), "setup": "login"}))); }
+    connect::web_token().ok_or((502, json!({"error": tr("No Spotify token (log in again on the PC)", "Brak tokenu Spotify (zaloguj sie jeszcze raz na komputerze)"), "setup": "login"})))
 }
 
 fn spotify_playlists() -> (u16, Value) {
     let token = match need_token() { Ok(t) => t, Err(e) => return e };
-    let mut out = vec![json!({"name": "Polubione utwory", "uri": "vi:liked", "image": "", "count": Value::Null, "owner": "ostatnie 50"})];
+    let mut out = vec![json!({"name": tr("Liked Songs", "Polubione utwory"), "uri": "vi:liked", "image": "", "count": Value::Null, "owner": tr("latest 50", "ostatnie 50")})];
     let mut next = Some("https://api.spotify.com/v1/me/playlists?limit=50".to_string());
     let mut pages = 0;
     while let Some(u) = next.take() {
@@ -309,7 +357,7 @@ fn spotify_search(q: &str) -> (u16, Value) {
     let u = format!("https://api.spotify.com/v1/search?type=playlist,album,artist&limit=10&q={}", url_encode(q.trim()));
     let v = match web_get(&token, &u) { Ok(v) => v, Err(e) => return (502, json!({"error": e})) };
     let mut out = Vec::new();
-    for (k, kind) in [("artists", "Wykonawca"), ("playlists", "Playlista"), ("albums", "Album")] {
+    for (k, kind) in [("artists", tr("Artist", "Wykonawca")), ("playlists", tr("Playlist", "Playlista")), ("albums", "Album".to_string())] {
         for p in v.get(k).and_then(|x| x.get("items")).and_then(|i| i.as_array()).into_iter().flatten() {
             if p.is_null() { continue; }
             let sub = match k {

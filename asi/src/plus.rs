@@ -33,6 +33,8 @@ pub struct Settings {
     pub panel_port: u16,
     pub panel_lan: bool,
     pub last_context: Option<(String, String, bool)>, // (uri, name, shuffle)
+    /// The playlists d-pad left + Y goes through, in order (uri, name); empty = Liked Songs and all your playlists.
+    pub pad_list: Vec<(String, String)>,
 }
 pub static SET: Mutex<Option<Settings>> = Mutex::new(None);
 
@@ -60,6 +62,8 @@ fn load() -> Settings {
         panel_lan: tv("panel_lan").map(|x| x != "false").unwrap_or(true),
         last_context: v.get("last_context").and_then(|x| Some((x.get("uri")?.as_str()?.to_string(), x.get("name")?.as_str().unwrap_or("").to_string(),
                                                                  x.get("shuffle").and_then(|b| b.as_bool()).unwrap_or(false)))),
+        pad_list: v.get("pad_list").and_then(|x| x.as_array()).into_iter().flatten()
+            .filter_map(|p| Some((p.get("uri")?.as_str()?.to_string(), p.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string()))).collect(),
     }
 }
 
@@ -70,6 +74,7 @@ pub fn save() {
         "volume": s.volume,
         "pin": s.pin,
         "last_context": s.last_context.as_ref().map(|(u, n, sh)| json!({"uri": u, "name": n, "shuffle": sh})),
+        "pad_list": s.pad_list.iter().map(|(u, n)| json!({"uri": u, "name": n})).collect::<Vec<_>>(),
     });
     let tmp = settings_path().with_extension("json.tmp");
     if std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap_or_default()).is_ok() { let _ = std::fs::rename(&tmp, settings_path()); }
@@ -101,6 +106,7 @@ pub fn start() {
     save(); // the PIN of a first start
     connect::start();
     crate::panel::start(port, lan, &pin);
+    crate::spotify_app::start();
 }
 
 // ---- play / pause / skip from the panel: link.rs takes it on its next tick ----
@@ -122,4 +128,61 @@ pub fn control(c: Ctl) {
 pub fn play_context(uri: &str, name: &str, shuffle: bool) {
     with_settings(|s| s.last_context = Some((uri.to_string(), name.to_string(), shuffle)));
     save();
+}
+
+// ---- Vice-Spotify: the next playlist from the controller (d-pad left + Y) ----
+
+static ANNOUNCE: Mutex<Option<(String, String, std::time::Instant)>> = Mutex::new(None);
+static SWITCHING: AtomicBool = AtomicBool::new(false);
+const ANNOUNCE_FOR: std::time::Duration = std::time::Duration::from_secs(4);
+
+fn announce(title: &str, artist: &str) {
+    if let Ok(mut a) = ANNOUNCE.lock() { *a = Some((title.to_string(), artist.to_string(), std::time::Instant::now())); }
+}
+
+/// The wheel's song text while a playlist just picked is shown (title, artist), for a few seconds.
+pub fn announcement() -> Option<(String, String)> {
+    let a = ANNOUNCE.lock().ok()?;
+    a.as_ref().filter(|x| x.2.elapsed() < ANNOUNCE_FOR).map(|x| (x.0.clone(), x.1.clone()))
+}
+
+/// Add or remove a playlist from the controller's list (the panel's star).
+pub fn set_pad(uri: &str, name: &str, on: bool) {
+    with_settings(|s| {
+        s.pad_list.retain(|(u, _)| u != uri);
+        if on { s.pad_list.push((uri.to_string(), name.to_string())); }
+    });
+    save();
+}
+
+/// The playlist after the one playing (or the first), started on the PC's Spotify; its name goes on the wheel.
+/// Runs on its own thread (Web API calls take a moment); presses while one is starting are dropped.
+pub fn next_playlist() {
+    if SWITCHING.swap(true, Ordering::SeqCst) { log("pad: next playlist: still starting the previous one"); return; }
+    let _ = std::thread::Builder::new().name("vi_radio playlist".into()).spawn(|| {
+        let mine = with_settings(|s| s.pad_list.clone()).unwrap_or_default();
+        let list: Vec<(String, String)> = if !mine.is_empty() { mine } else {
+            let (code, v) = crate::panel::playlists_for_pad();
+            if code != 200 { log(&format!("pad: next playlist: no list ({})", v.get("error").and_then(|e| e.as_str()).unwrap_or("?"))); }
+            v.get("items").and_then(|i| i.as_array()).into_iter().flatten()
+                .filter_map(|p| Some((p.get("uri")?.as_str()?.to_string(), p.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string())))
+                .filter(|(u, _)| !u.is_empty()).collect()
+        };
+        if list.is_empty() {
+            announce("Spotify", "No playlists - log in on the panel");
+        } else {
+            let (cur, shuffle) = with_settings(|s| s.last_context.as_ref().map(|c| (c.0.clone(), c.2))).flatten().unzip();
+            let i = cur.and_then(|c| list.iter().position(|(u, _)| *u == c)).map(|i| (i + 1) % list.len()).unwrap_or(0);
+            let (uri, name) = &list[i];
+            announce(name, &format!("Playlist {}/{}", i + 1, list.len()));
+            log(&format!("pad: next playlist -> {name} ({}/{})", i + 1, list.len()));
+            let (code, v) = crate::panel::play_for_pad(uri, name, shuffle.unwrap_or(false));
+            if code != 200 {
+                let e = v.get("error").and_then(|e| e.as_str()).unwrap_or("?").to_string();
+                log(&format!("pad: next playlist failed: {e}"));
+                announce(name, "Spotify: could not start it");
+            }
+        }
+        SWITCHING.store(false, Ordering::SeqCst);
+    });
 }

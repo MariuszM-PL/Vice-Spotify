@@ -193,7 +193,8 @@ fn want_now() -> bool {
 impl Link {
     /// Publish metadata before artwork or accessibility lookups can stall this tick; enrich artists later.
     fn publish_song(&mut self, title: &str, artist: &str) {
-        let song = song_text(title, artist, self.all.as_deref());
+        // a playlist just picked from the controller shows its name for a few seconds (plus.rs)
+        let song = crate::plus::announcement().unwrap_or_else(|| song_text(title, artist, self.all.as_deref()));
         if song != self.last_song {
             unsafe { songs::set_song(&song.0, &song.1); }
             log(&format!("link: song text -> {} / {}{}", song.0, song.1, if self.all.is_some() { " (all artists)" } else { "" }));
@@ -227,7 +228,15 @@ impl Link {
         // the player's car radio, driver or passenger (current_station alone is 0 for a passenger)
         let (cur, on) = if r != 0 { (unsafe { player_station(image, r) }, radio_on(r)) } else { (0, false) };
         let want = clone != 0 && cur == clone && on;
-        let skips = crate::pad::take(); // controller presses (pad.rs): acted on below, or dropped
+        let mut skips = crate::pad::take(); // controller presses (pad.rs): acted on below, or dropped
+        // Vice-Spotify: d-pad left + Y = next playlist (plus.rs, through the Web API: works with Spotify not running yet)
+        skips.retain(|&(at, k)| {
+            if k != crate::pad::Skip::Playlist { return true; }
+            if !crate::pad::fresh(at) { log("pad: next playlist dropped (pressed too long ago)"); }
+            else if !want { log("pad: next playlist ignored (the car radio is not on the Spotify station)"); }
+            else { crate::plus::next_playlist(); }
+            false
+        });
         // Lower Spotify only while a started capture can feed the game; errors/restarters restore desktop output.
         let inj = crate::inject::installed() && crate::beat::available();
         if want { self.left_at = None; } else if self.ours_playing && self.left_at.is_none() { self.left_at = Some(Instant::now()); }
@@ -311,13 +320,14 @@ impl Link {
         let mut sent = false;
         for (at, k) in skips {
             let what = if k == crate::pad::Skip::Next { "next song" } else { "previous song" };
+            if k == crate::pad::Skip::Playlist { continue; } // taken above
             // checked right before each skip: the calls above (or an earlier skip) take time, the player can tune away
             if !crate::pad::fresh(at) { log(&format!("pad: {what} dropped (pressed too long ago)")); continue; }
             if !want_now() { log("pad: skip ignored (the car radio is not on the Spotify station)"); continue; }
             sent = true;
             let op = match k {
                 crate::pad::Skip::Next => s.TrySkipNextAsync(),
-                crate::pad::Skip::Previous => s.TrySkipPreviousAsync(),
+                crate::pad::Skip::Previous | crate::pad::Skip::Playlist => s.TrySkipPreviousAsync(),
             };
             // waited for 1 s at most (a Spotify that never answers must not hold up the volume, the station or an
             // unload); its errors stay here (the rest of the tick goes on)
