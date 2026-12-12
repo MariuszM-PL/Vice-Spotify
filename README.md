@@ -9,6 +9,10 @@
 <h4 align="center">Your Spotify as a real station in GTA VI's radio picker, with your playlists on the controller</h4>
 
 <p align="center">
+  <img src="docs/images/picker-song.png" alt="Spotify in GTA VI's radio picker, with the song and the artist" width="90%">
+</p>
+
+<p align="center">
   <img src="docs/images/launcher-main.png" alt="The Vice-Spotify launcher" width="49%">
   <img src="docs/images/launcher-setup.png" alt="First setup in the launcher" width="49%">
 </p>
@@ -132,6 +136,11 @@ away. You never paste a token or a password anywhere.
   either way. Set the game's start file once in the launcher (**Browse…**): `larp.exe` or the `.cmd` you play with.
 * **Hear it in the game**: tune the car radio to **Spotify**. Spotify on the PC goes quiet and the music comes from
   the car. Leave the station and Spotify pauses after a moment; come back and it resumes.
+<p align="center">
+  <img src="docs/images/picker-playlist.png" alt="Y: the next playlist's name and number in the picker" width="49%">
+  <img src="docs/images/picker-volume.png" alt="RT / LT: the station's volume in the picker" width="49%">
+</p>
+
 * **Next playlist**: hold d-pad left + **Y**. The playlist's name and its number (e.g. *Playlist 2/5*) show in the
   picker for a few seconds. Which playlists: click them in the launcher (the pink numbers are the order); with none
   picked, Y goes through Liked Songs and all your playlists. **Shuffle** in the launcher shuffles them.
