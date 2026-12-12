@@ -230,11 +230,14 @@ impl Link {
         let want = clone != 0 && cur == clone && on;
         let mut skips = crate::pad::take(); // controller presses (pad.rs): acted on below, or dropped
         // Vice-Spotify: d-pad left + Y = next playlist (plus.rs, through the Web API: works with Spotify not running yet)
+        // and d-pad left + RB / LB = the station's volume up / down
         skips.retain(|&(at, k)| {
-            if k != crate::pad::Skip::Playlist { return true; }
-            if !crate::pad::fresh(at) { log("pad: next playlist dropped (pressed too long ago)"); }
-            else if !want { log("pad: next playlist ignored (the car radio is not on the Spotify station)"); }
-            else { crate::plus::next_playlist(); }
+            use crate::pad::Skip;
+            let what = match k { Skip::Playlist => "next playlist", Skip::VolumeUp | Skip::VolumeDown => "volume", _ => return true };
+            if !crate::pad::fresh(at) { log(&format!("pad: {what} dropped (pressed too long ago)")); }
+            else if !want { log(&format!("pad: {what} ignored (the car radio is not on the Spotify station)")); }
+            else if k == Skip::Playlist { crate::plus::next_playlist(); }
+            else { crate::plus::nudge_volume(if k == Skip::VolumeUp { 10 } else { -10 }); }
             false
         });
         // Lower Spotify only while a started capture can feed the game; errors/restarters restore desktop output.
@@ -320,14 +323,14 @@ impl Link {
         let mut sent = false;
         for (at, k) in skips {
             let what = if k == crate::pad::Skip::Next { "next song" } else { "previous song" };
-            if k == crate::pad::Skip::Playlist { continue; } // taken above
+            if !matches!(k, crate::pad::Skip::Next | crate::pad::Skip::Previous) { continue; } // taken above
             // checked right before each skip: the calls above (or an earlier skip) take time, the player can tune away
             if !crate::pad::fresh(at) { log(&format!("pad: {what} dropped (pressed too long ago)")); continue; }
             if !want_now() { log("pad: skip ignored (the car radio is not on the Spotify station)"); continue; }
             sent = true;
             let op = match k {
                 crate::pad::Skip::Next => s.TrySkipNextAsync(),
-                crate::pad::Skip::Previous | crate::pad::Skip::Playlist => s.TrySkipPreviousAsync(),
+                _ => s.TrySkipPreviousAsync(),
             };
             // waited for 1 s at most (a Spotify that never answers must not hold up the volume, the station or an
             // unload); its errors stay here (the rest of the tick goes on)

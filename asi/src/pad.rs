@@ -1,5 +1,6 @@
 //! Controller skip: hold d-pad left (the radio wheel) and press B for Spotify's next song, X to go back, Y for the next
-//! playlist (Vice-Spotify, plus.rs). Read
+//! playlist, RT / LT for the station's volume up / down (Vice-Spotify, plus.rs; LB / RB change the game's station
+//! with the wheel open, the triggers don't drive while d-pad left is held). Read
 //! straight from the controller through XInput (as larp reads it), only while the game window is in front; link.rs
 //! acts on a press only while the player's car radio plays our station. `controller_skip = false` in vi_radio.toml
 //! turns it off. The game sees the buttons too (with the wheel open X, B and Y do nothing there).
@@ -16,10 +17,14 @@ use windows_sys::Win32::System::Threading::WaitForSingleObject;
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 // XINPUT_GAMEPAD wButtons
-const DPAD_LEFT: u16 = 0x0004;
-const B: u16 = 0x2000;
-const X: u16 = 0x4000;
-const Y: u16 = 0x8000;
+const DPAD_LEFT: u32 = 0x0004;
+const B: u32 = 0x2000;
+const X: u32 = 0x4000;
+const Y: u32 = 0x8000;
+/// The triggers as two more bits (pulled past TRIGGER of 255).
+const LT: u32 = 0x1_0000;
+const RT: u32 = 0x2_0000;
+const TRIGGER: u8 = 128;
 /// A press waits this long for link.rs (a busy tick can take a moment); older ones are dropped, never acted on late.
 const FRESH: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(10);
@@ -27,7 +32,7 @@ const POLL: Duration = Duration::from_millis(10);
 const SCAN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Skip { Next, Previous, Playlist }
+pub enum Skip { Next, Previous, Playlist, VolumeUp, VolumeDown }
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
@@ -106,16 +111,16 @@ fn game_in_front() -> bool {
 }
 
 /// The skips a controller's new reading asks for: X / B pressed since the last one (`last`), with d-pad left held.
-fn skips(last: u16, now: u16) -> impl Iterator<Item = Skip> {
+fn skips(last: u32, now: u32) -> impl Iterator<Item = Skip> {
     let down = now & !last;
     let held = now & DPAD_LEFT != 0;
-    [(B, Skip::Next), (X, Skip::Previous), (Y, Skip::Playlist)].into_iter().filter(move |&(bit, _)| held && down & bit != 0).map(|(_, s)| s)
+    [(B, Skip::Next), (X, Skip::Previous), (Y, Skip::Playlist), (RT, Skip::VolumeUp), (LT, Skip::VolumeDown)].into_iter().filter(move |&(bit, _)| held && down & bit != 0).map(|(_, s)| s)
 }
 
 fn run() {
     let Some((module, get)) = xinput() else { log("pad: XInput not found; no controller skip"); return };
-    log("pad: hold d-pad left (radio wheel) and press B = next song, X = previous, Y = next playlist");
-    let mut last = [0u16; 4];
+    log("pad: hold d-pad left (radio wheel) and press B = next song, X = previous, Y = next playlist, RT / LT = volume up / down");
+    let mut last = [0u32; 4];
     let mut connected = [false; 4];
     let mut next_scan = Instant::now();
     while !STOP.load(Ordering::SeqCst) {
@@ -126,7 +131,7 @@ fn run() {
             if !connected[i] && !scan { continue; }
             let mut s = State::default();
             let ok = unsafe { get(i as u32, &mut s) } == 0;
-            let now = if ok { s.buttons } else { 0 };
+            let now = if ok { s.buttons as u32 | if s.lt > TRIGGER { LT } else { 0 } | if s.rt > TRIGGER { RT } else { 0 } } else { 0 };
             if ok != connected[i] {
                 log(&format!("pad: controller {} {}", i + 1, if ok { "connected" } else { "gone" }));
                 connected[i] = ok;
@@ -166,5 +171,9 @@ mod tests {
         assert_eq!(v(DPAD_LEFT, DPAD_LEFT | X | B), vec![Skip::Next, Skip::Previous]);
         assert_eq!(v(DPAD_LEFT, DPAD_LEFT | Y), vec![Skip::Playlist]);
         assert_eq!(v(0, Y), vec![]);
+        assert_eq!(v(DPAD_LEFT, DPAD_LEFT | RT), vec![Skip::VolumeUp]);
+        assert_eq!(v(DPAD_LEFT, DPAD_LEFT | LT), vec![Skip::VolumeDown]);
+        assert_eq!(v(0, RT), vec![]);
+        assert_eq!(v(DPAD_LEFT | RT, DPAD_LEFT | RT), vec![]);                // held trigger: once
     }
 }

@@ -24,6 +24,12 @@ thread_local! {
     static LANG_PL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// The language the panel was last used in (for texts made without a request: the controller's playlists).
+static LAST_PL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// This thread answers in the panel's last language (plus.rs, the controller's next playlist).
+pub fn use_panel_language() { let pl = LAST_PL.load(Ordering::Relaxed); LANG_PL.with(|l| l.set(pl)); }
+
 /// Text in the request's language (the panel sends X-Lang; a browser opening /login sends Accept-Language).
 pub fn tr(en: &str, pl: &str) -> String { if LANG_PL.with(|l| l.get()) { pl.to_string() } else { en.to_string() } }
 
@@ -140,6 +146,7 @@ fn serve(mut rq: Request) {
     let method = rq.method().clone();
     let pl = wants_polish(&rq);
     LANG_PL.with(|l| l.set(pl));
+    if path.starts_with("/api/") { LAST_PL.store(pl, Ordering::Relaxed); }
     if method == Method::Get && (path == "/" || path == "/index.html") {
         let r = Response::from_string(PAGE)
             .with_header(Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap())

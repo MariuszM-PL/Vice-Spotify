@@ -43,7 +43,7 @@ set the volume while you drive.
 * **Follows the radio**: tune to it and Spotify plays, tune away or leave the car and it pauses.
 * **Song and artists on the wheel**: the title and the artists of what's playing, live.
 * **Controller**: hold d-pad left (the radio wheel) and press **B** for the next song, **X** for the previous one,
-  **Y** for the next playlist (its name shows on the wheel for a few seconds).
+  **Y** for the next playlist (its name shows on the wheel for a few seconds), **RT** / **LT** for the station's volume.
 * **As loud as the game's stations**: your music is matched to the game's loudness. Local files are measured and
   turned down to the same level.
 * **Album cover (optional)**: the station's icon can show the cover of the song.
@@ -65,16 +65,17 @@ set the volume while you drive.
 
 ## Install
 
-1. Get `vi_radio.asi`: download it from [Releases](../../releases), or [build it](#building-from-source).
+1. Get `vice_spotify.asi`: download it from [Releases](../../releases), or [build it](#building-from-source).
 2. Close the game.
-3. Copy `vi_radio.asi` into the folder your runtime loads mods from:
+3. Copy `vice_spotify.asi` into the folder your runtime loads mods from:
    * **larp**: the `mods` folder next to `larp.exe` (create it if it isn't there).
    * **Other runtimes** (untested): an .asi loader such as [VISE](https://github.com/letilav0/VISE) (its `plugins\`
      folder) or [ViceASI](https://github.com/PEVsufferer/ViceASI).
 4. Start Spotify, then start the game. Get in a car, open the radio wheel and pick **Spotify**.
 
 That's the whole install for the station itself. If you also had the original GTA VI Spotify Radio installed, remove
-its `vi_radio.asi` / `vi_radio.dll` first: both use the same file names.
+its `vi_radio.asi` / `vi_radio.dll` first: both would try to run the station (only one does), and they share the
+`vi_radio_*` settings files.
 
 ## Set up the phone panel
 
@@ -101,7 +102,7 @@ use **your** app, add their Spotify e-mail under **User Management**. It's simpl
 
 ### 2. Open the panel
 
-Start the game. In the mods folder, next to `vi_radio.asi`, you'll find **`vi_radio_panel.txt`** with the panel's
+Start the game. In the mods folder, next to `vice_spotify.asi`, you'll find **`vi_radio_panel.txt`** with the panel's
 address and a 4-digit PIN, for example:
 
 ```
@@ -134,7 +135,8 @@ The login is kept in `vi_radio_spotify_token.json`, so next time the panel is re
   *Playlist 2/5*) show on the wheel for a few seconds. Which playlists: tap the **☆** next to them in the panel; with
   none starred, Y goes through Liked Songs and all your playlists. Shuffle follows the panel's **Shuffle** setting of the
   last playlist you started.
-* **Volume**: the panel's slider sets the station's volume in the game (0–150%).
+* **Volume**: the panel's slider sets the station's volume in the game (0–150%), or hold d-pad left + **RT** / **LT**
+  for 10% up / down (shown on the wheel for 2 s).
 * The panel's badge says **on air** while the car radio plays the station.
 
 The phone only controls Spotify; the sound always comes from the PC, through the Spotify app the mod starts hidden in
@@ -142,7 +144,7 @@ the background (logged in to the same account as the panel). To see its window, 
 
 ## Settings
 
-Put them in a text file **`vi_radio.toml`** next to `vi_radio.asi`, one per line, e.g. `album_art = true`. All are
+Put them in a text file **`vi_radio.toml`** next to `vice_spotify.asi`, one per line, e.g. `album_art = true`. All are
 optional.
 
 | Setting | Default | What it does |
@@ -152,7 +154,7 @@ optional.
 | `spotify_autostart = false` | true | Don't start the Spotify app (hidden) with the game. |
 | `spotify_close_on_exit = false` | true | Only pause Spotify when the game ends, don't close it. |
 | `album_art = true` | false | The station's icon shows the cover of the song. |
-| `controller_skip = false` | true | Turns off the controller buttons (d-pad left + B / X / Y). |
+| `controller_skip = false` | true | Turns off the controller buttons (d-pad left + B / X / Y / RT / LT). |
 | `pause_on_start = false` | true | Don't pause a Spotify that's already playing when the game world loads. |
 | `normalize_local_files = false` | true | Don't turn loud local files down. |
 | `local_files_lufs = -11` | -14 | Loudness target for local files (-11 matches Spotify's *Loud*, -19 *Quiet*). |
@@ -166,7 +168,7 @@ Pillow: `python tools/make_icon.py picture.png icon_rgba.bin`.
 **Updates:** this fork doesn't update itself (the original's updater would replace it with the original). Download
 new versions from Releases.
 
-**Uninstall:** delete `vi_radio.asi` and the `vi_radio*` files next to it. To also revoke the panel's access, remove
+**Uninstall:** delete `vice_spotify.asi` and the `vi_radio*` files next to it. To also revoke the panel's access, remove
 the app at [spotify.com/account/apps](https://www.spotify.com/account/apps/) or delete it in the developer dashboard.
 
 ## Troubleshooting
@@ -198,7 +200,7 @@ Everything the mod does is written to **`vi_radio.log`** next to it. Look there 
 * **Spotify's playback**, through Windows' media controls (the ones your media keys use): play, pause, skip. Song
   title and artists are read from those controls and from Spotify's window (read-only).
 * **Spotify's audio**, captured from the Spotify process only (not your other apps or the microphone).
-* **Your controller**, read-only, through XInput: to see d-pad left + B / X / Y.
+* **Your controller**, read-only, through XInput: to see d-pad left + B / X / Y / RT / LT.
 * **Your local files**, read-only: Spotify's list of them is read, and each file is measured once for loudness.
 * **The network**:
   * a small web server for the phone panel on port 8787, on your local network (or this PC only with
@@ -231,7 +233,7 @@ cd asi
 cargo build --release
 ```
 
-The result is `asi/target/release/vi_radio.dll`; rename it to `vi_radio.asi`. Tests: `cargo test --release --lib`.
+The result is `asi/target/release/vice_spotify.dll`; rename it to `vice_spotify.asi`. Tests: `cargo test --release --lib`.
 
 ## Credits
 

@@ -2,7 +2,7 @@
 name = "vi_radio"
 version = "0.3.2-rc.1"
 edition = "2021"
-description = "A Spotify station on GTA VI's radio wheel (Xbox build 1.0.2.1 under larp), played through the game's own audio"
+description = "Vice-Spotify: a Spotify station on GTA VI's radio wheel with a phone panel (fork of GTA-VI-Spotify-Radio by c4k3ss)"
 license = "MIT"
 repository = "https://github.com/c4k3ss/GTA-VI-Spotify-Radio"
 
@@ -11,6 +11,8 @@ repository = "https://github.com/c4k3ss/GTA-VI-Spotify-Radio"
 dev = []
 
 [lib]
+# Vice-Spotify: builds vice_spotify.dll (installed as vice_spotify.asi); the data files keep their vi_radio_* names
+name = "vice_spotify"
 crate-type = ["cdylib"]
 
 [dependencies]

@@ -132,18 +132,31 @@ pub fn play_context(uri: &str, name: &str, shuffle: bool) {
 
 // ---- Vice-Spotify: the next playlist from the controller (d-pad left + Y) ----
 
-static ANNOUNCE: Mutex<Option<(String, String, std::time::Instant)>> = Mutex::new(None);
+static ANNOUNCE: Mutex<Option<(String, String, std::time::Instant, std::time::Duration)>> = Mutex::new(None);
 static SWITCHING: AtomicBool = AtomicBool::new(false);
 const ANNOUNCE_FOR: std::time::Duration = std::time::Duration::from_secs(4);
 
-fn announce(title: &str, artist: &str) {
-    if let Ok(mut a) = ANNOUNCE.lock() { *a = Some((title.to_string(), artist.to_string(), std::time::Instant::now())); }
+fn announce(title: &str, artist: &str) { announce_for(title, artist, ANNOUNCE_FOR) }
+
+fn announce_for(title: &str, artist: &str, d: std::time::Duration) {
+    if let Ok(mut a) = ANNOUNCE.lock() { *a = Some((title.to_string(), artist.to_string(), std::time::Instant::now(), d)); }
+}
+
+/// The station's volume up / down from the controller (in steps of 10 %, 0..=150), shown on the wheel for 2 s.
+pub fn nudge_volume(by: i32) {
+    let v = with_settings(|s| s.volume).unwrap_or(100) as i32;
+    let n = ((v + by).clamp(0, 150) / 10 * 10) as u32;
+    set_volume(n);
+    save();
+    let name = with_settings(|s| s.last_context.as_ref().map(|c| c.1.clone())).flatten().unwrap_or_else(|| "Spotify".into());
+    announce_for(&format!("Volume {n}%"), &name, std::time::Duration::from_secs(2));
+    log(&format!("pad: volume {v}% -> {n}%"));
 }
 
 /// The wheel's song text while a playlist just picked is shown (title, artist), for a few seconds.
 pub fn announcement() -> Option<(String, String)> {
     let a = ANNOUNCE.lock().ok()?;
-    a.as_ref().filter(|x| x.2.elapsed() < ANNOUNCE_FOR).map(|x| (x.0.clone(), x.1.clone()))
+    a.as_ref().filter(|x| x.2.elapsed() < x.3).map(|x| (x.0.clone(), x.1.clone()))
 }
 
 /// Add or remove a playlist from the controller's list (the panel's star).
@@ -160,6 +173,7 @@ pub fn set_pad(uri: &str, name: &str, on: bool) {
 pub fn next_playlist() {
     if SWITCHING.swap(true, Ordering::SeqCst) { log("pad: next playlist: still starting the previous one"); return; }
     let _ = std::thread::Builder::new().name("vi_radio playlist".into()).spawn(|| {
+        crate::panel::use_panel_language(); // "Liked Songs" / "Polubione utwory" as in the panel
         let mine = with_settings(|s| s.pad_list.clone()).unwrap_or_default();
         let list: Vec<(String, String)> = if !mine.is_empty() { mine } else {
             let (code, v) = crate::panel::playlists_for_pad();
