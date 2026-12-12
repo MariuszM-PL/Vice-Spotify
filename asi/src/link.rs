@@ -209,7 +209,7 @@ impl Link {
             if s.SourceAppUserModelId().map(|id| id.to_string().to_lowercase().contains("spotify")).unwrap_or(false) {
                 s.TryPauseAsync()?.join()?;
                 self.ours_playing = false;
-                log("link: Spotify paused (unload)");
+                log("link: Spotify paused");
                 break;
             }
         }
@@ -279,6 +279,18 @@ impl Link {
             self.state(format!("ours={want} radio_on={on} spotify=not running"));
             return Ok(());
         };
+        // gta-radio-plus: play / pause / skip from the phone panel
+        if let Some(c) = crate::plus::take_desktop_cmd() {
+            use crate::plus::Ctl;
+            let ok = match c {
+                Ctl::Play => s.TryPlayAsync()?.join()?,
+                Ctl::Pause => s.TryPauseAsync()?.join()?,
+                Ctl::Toggle => s.TryTogglePlayPauseAsync()?.join()?,
+                Ctl::Next => s.TrySkipNextAsync()?.join()?,
+                Ctl::Prev => s.TrySkipPreviousAsync()?.join()?,
+            };
+            log(&format!("link: {c:?} from the panel{}", if ok { "" } else { ": Spotify refused" }));
+        }
         let status = s.GetPlaybackInfo()?.PlaybackStatus()?;
         let mut playing = status == Status::Playing;
         // game start (pause_on_start): Spotify playing on the PC is paused once. The first look at its play state
@@ -349,6 +361,7 @@ impl Link {
         } else if !want && !playing && self.ours_playing && !grace {
             self.ours_playing = false; // paused by the player after leaving: no longer ours (a later tune-in asks again)
         }
+        crate::plus::set_song(&title, &artist, &album, playing);
         if !title.is_empty() {
             let raw = (title.clone(), artist.clone(), album.clone());
             if raw != self.raw {

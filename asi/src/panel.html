@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0a2e">
+<title>Vice Radio • Spotify</title>
+<style>
+  :root {
+    --night:#140726; --violet:#2a0f45; --plum:#4a1259; --pink:#ff3ea5; --hot:#ff2e7e; --orange:#ff9a3c; --sun:#ffd166;
+    --cyan:#2de2e6; --green:#1ed760; --fg:#fff4fb; --dim:#c9b3d6; --card:rgba(22,9,40,.78); --line:rgba(255,62,165,.28);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; min-height:100%; }
+  body {
+    color:var(--fg); font:14.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(120% 60% at 50% 115%, rgba(255,154,60,.55), transparent 60%),
+      radial-gradient(90% 50% at 50% 100%, rgba(255,46,126,.45), transparent 70%),
+      linear-gradient(180deg, var(--night) 0%, var(--violet) 45%, var(--plum) 80%, #6b1660 100%);
+    background-attachment:fixed; padding:14px 12px calc(18px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width:420px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  .brand { display:flex; align-items:baseline; justify-content:space-between; padding:0 4px; }
+  .logo { font:900 italic 26px/1 "Arial Black","Segoe UI Black",Impact,sans-serif; letter-spacing:.02em; text-transform:uppercase;
+          background:linear-gradient(90deg,var(--pink),var(--orange) 60%,var(--sun)); -webkit-background-clip:text; background-clip:text; color:transparent;
+          filter:drop-shadow(0 0 10px rgba(255,62,165,.45)); }
+  .logo small { font-size:13px; color:var(--green); -webkit-text-fill-color:var(--green); filter:none; margin-left:6px; letter-spacing:.08em; }
+  .chip { font-size:11px; padding:3px 9px; border-radius:99px; border:1px solid rgba(255,255,255,.18); color:var(--dim); white-space:nowrap; }
+  .chip.on { border-color:var(--green); color:var(--green); box-shadow:0 0 10px rgba(30,215,96,.35); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; backdrop-filter:blur(10px);
+          box-shadow:0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05); }
+  .now { display:flex; gap:12px; align-items:center; }
+  .disc { width:58px; height:58px; border-radius:14px; flex:none; display:grid; place-items:center; font-size:26px; color:#fff;
+          background:linear-gradient(135deg,var(--pink),var(--orange)); box-shadow:0 0 18px rgba(255,62,165,.45); }
+  .disc.spin { animation:pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 28px rgba(255,154,60,.7); } }
+  .meta { min-width:0; flex:1; }
+  .title { font-weight:750; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .artist { color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ctl { display:flex; align-items:center; justify-content:center; gap:16px; margin:12px 0 6px; }
+  .ctl button { width:44px; height:44px; border-radius:50%; border:1px solid rgba(45,226,230,.45); background:rgba(45,226,230,.08); color:var(--cyan); font-size:17px; }
+  .ctl button.big { width:56px; height:56px; border:0; background:var(--green); color:#04130a; font-size:22px; box-shadow:0 0 18px rgba(30,215,96,.45); }
+  .vol { display:flex; align-items:center; gap:10px; color:var(--dim); font-size:12px; }
+  input[type=range] { flex:1; accent-color:var(--pink); }
+  .row { display:flex; gap:8px; align-items:center; }
+  input[type=search], input[type=text], input[type=password] {
+    width:100%; min-width:0; background:rgba(10,4,20,.7); border:1px solid rgba(255,255,255,.14); color:var(--fg);
+    border-radius:12px; padding:10px 12px; font-size:15px; outline:none; }
+  input:focus { border-color:var(--pink); box-shadow:0 0 0 3px rgba(255,62,165,.2); }
+  .btn { border:0; border-radius:12px; padding:10px 14px; font-weight:750; font-size:14px; white-space:nowrap; background:var(--green); color:#04130a; }
+  .btn.pink { background:linear-gradient(90deg,var(--pink),var(--orange)); color:#fff; }
+  .btn.ghost { background:transparent; border:1px solid rgba(45,226,230,.5); color:var(--cyan); }
+  .btn.small { padding:6px 10px; font-size:12.5px; }
+  .tools { justify-content:space-between; margin-top:10px; }
+  label.sw { display:flex; align-items:center; gap:7px; color:var(--dim); font-size:13.5px; }
+  label.sw input { width:18px; height:18px; accent-color:var(--green); }
+  h3 { margin:0 0 8px; font:800 italic 13px/1 "Arial Black","Segoe UI Black",sans-serif; text-transform:uppercase; letter-spacing:.06em; color:var(--orange); }
+  .list { display:flex; flex-direction:column; max-height:min(52vh,460px); overflow-y:auto; margin:0 -6px; padding:0 6px; }
+  .item { display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid rgba(255,255,255,.07); cursor:pointer; border-radius:10px; }
+  .item:last-child { border-bottom:0; }
+  .item:active { background:rgba(255,62,165,.14); }
+  .thumb { width:40px; height:40px; border-radius:9px; background:#2a1240 center/cover no-repeat; flex:none; display:grid; place-items:center; color:var(--pink); }
+  .t { min-width:0; flex:1; }
+  .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; }
+  .s { color:var(--dim); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .note { color:var(--dim); font-size:12.5px; }
+  .msg { font-size:12.5px; min-height:1.1em; margin-top:6px; color:var(--sun); }
+  .msg.err { color:#ff8fb1; }
+  ol { margin:6px 0 10px; padding-left:20px; color:var(--dim); font-size:13px; } ol li { margin:4px 0; }
+  code { background:rgba(10,4,20,.7); border:1px solid rgba(255,255,255,.12); border-radius:6px; padding:1px 5px; color:var(--cyan); font-size:12px; word-break:break-all; }
+  a { color:var(--cyan); }
+  .hidden { display:none !important; }
+  #login { position:fixed; inset:0; display:none; place-items:center; padding:16px; z-index:20;
+           background:linear-gradient(180deg,var(--night),var(--plum)); }
+  #login .card { width:min(340px,100%); text-align:center; }
+  #pin { text-align:center; font-size:28px; letter-spacing:.4em; }
+</style>
+</head>
+<body>
+<div id="login"><div class="card">
+  <div class="logo" style="margin-bottom:6px">Vice Radio</div>
+  <p class="note">Wpisz PIN z pliku <b>vi_radio_panel.txt</b> (folder moda, obok vi_radio.asi).</p>
+  <input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+  <div style="height:10px"></div>
+  <button class="btn pink" id="pinok" style="width:100%">Wejdz</button>
+  <div class="msg err" id="pinerr"></div>
+</div></div>
+
+<div class="wrap">
+  <div class="brand"><div class="logo">Vice Radio<small>SPOTIFY</small></div><span class="chip" id="onair">stacja wyl.</span></div>
+
+  <div class="card">
+    <div class="now">
+      <div class="disc" id="disc">♫</div>
+      <div class="meta"><div class="title" id="title">—</div><div class="artist" id="artist"></div></div>
+    </div>
+    <div class="ctl">
+      <button id="prev" aria-label="Poprzedni">⏮</button>
+      <button id="toggle" class="big" aria-label="Graj / pauza">▶</button>
+      <button id="next" aria-label="Nastepny">⏭</button>
+    </div>
+    <div class="vol">🔈 <input type="range" id="vol" min="0" max="150" step="5"> <span id="volv" style="width:38px;text-align:right"></span></div>
+  </div>
+
+  <div class="card hidden" id="setup-client">
+    <h3>Pierwsza konfiguracja</h3>
+    <div class="note">Lista playlist potrzebuje Twojej wlasnej, darmowej aplikacji Spotify (2 minuty, raz):</div>
+    <ol>
+      <li>Wejdz na <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> i zaloguj sie.</li>
+      <li><b>Create app</b>: nazwa dowolna (np. Vice Radio), opis dowolny.</li>
+      <li>Redirect URI: <code id="redir"></code> <button class="btn ghost small" id="copyredir">Kopiuj</button></li>
+      <li>Zaznacz <b>Web API</b>, zaakceptuj warunki, <b>Save</b>.</li>
+      <li>W <b>Settings</b> skopiuj <b>Client ID</b> i wklej ponizej.</li>
+    </ol>
+    <div class="row"><input type="text" id="cid" placeholder="Client ID (32 znaki)" autocomplete="off" spellcheck="false"><button class="btn" id="cidok">Zapisz</button></div>
+    <div class="msg" id="cidmsg"></div>
+  </div>
+
+  <div class="card hidden" id="setup-login">
+    <h3>Polacz ze Spotify</h3>
+    <div class="note" id="loginnote"></div>
+    <div class="msg" id="loginmsg"></div>
+  </div>
+
+  <div class="card hidden" id="lib">
+    <div class="row"><input type="search" id="sq" placeholder="Szukaj: wykonawca, playlista, album"><button class="btn" id="sgo">Szukaj</button></div>
+    <div class="row tools">
+      <label class="sw"><input type="checkbox" id="shuf"> Losowo</label>
+      <button class="btn ghost small" id="mylists">Moje playlisty</button>
+    </div>
+    <div class="msg" id="smsg"></div>
+    <h3 id="slh" style="margin-top:8px">Moje playlisty</h3>
+    <div class="list" id="slist"></div>
+  </div>
+
+  <div class="note" style="text-align:center;padding:0 8px">Muzyka gra z aplikacji Spotify na komputerze (musi byc uruchomiona) i leci przez stacje „Spotify” w aucie.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let PIN = localStorage.getItem('vi_pin') || '';
+let ST = null, volTouch = 0, timer = null, libLoaded = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function thumb(url, glyph) { const t = el('div', 'thumb'); if (url && /^https:\/\//.test(url)) t.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")'; else t.textContent = glyph || '♫'; return t; }
+function msg(id, text, err) { const m = $(id); m.textContent = text || ''; m.className = 'msg' + (err ? ' err' : ''); }
+
+async function api(path, body) {
+  const o = { headers: { 'X-Pin': PIN } };
+  if (body !== undefined) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+  const r = await fetch(path, o);
+  if (r.status === 401) { showLogin('Zly PIN'); throw new Error('PIN'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || ('blad ' + r.status)); e.setup = j.setup; throw e; }
+  return j;
+}
+
+function showLogin(m) { $('login').style.display = 'grid'; $('pinerr').textContent = m || ''; }
+$('pinok').onclick = async () => {
+  PIN = $('pin').value.trim();
+  try { await api('/api/state'); localStorage.setItem('vi_pin', PIN); $('login').style.display = 'none'; init(); }
+  catch (e) { if (e.message !== 'PIN') $('pinerr').textContent = e.message; }
+};
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinok').click(); });
+
+function render() {
+  const s = ST; if (!s) return;
+  const g = s.song, sp = s.spotify;
+  $('title').textContent = g.title || '—';
+  $('artist').textContent = [g.artist, g.album].filter(Boolean).join(' • ');
+  $('onair').textContent = s.station_on ? 'gra w aucie' : 'stacja wyl.';
+  $('onair').className = 'chip' + (s.station_on ? ' on' : '');
+  $('toggle').textContent = g.playing ? '⏸' : '▶';
+  $('disc').classList.toggle('spin', !!g.playing);
+  if (Date.now() - volTouch > 3000) { $('vol').value = s.volume; $('volv').textContent = s.volume + '%'; }
+  // setup steps
+  $('redir').textContent = sp.redirect;
+  $('setup-client').classList.toggle('hidden', sp.client_id);
+  const needLogin = sp.client_id && !sp.logged_in;
+  $('setup-login').classList.toggle('hidden', !needLogin);
+  if (needLogin) {
+    const login = sp.redirect.replace('/callback', '/login');
+    const here = location.hostname === '127.0.0.1';
+    const n = $('loginnote'); n.replaceChildren();
+    if (here) { const a = el('a', 'btn', 'Zaloguj ze Spotify'); a.href = '/login'; a.style.display = 'inline-block'; a.style.textDecoration = 'none'; n.appendChild(a); }
+    else { n.append('Na komputerze z gra otworz w przegladarce: '); n.appendChild(el('code', null, login)); n.append(' i zaakceptuj. (Spotify wraca na adres 127.0.0.1, wiec logowanie dziala tylko na tym PC — raz.)'); }
+  }
+  const ready = sp.client_id && sp.logged_in;
+  $('lib').classList.toggle('hidden', !ready);
+  if (ready && !libLoaded) { libLoaded = true; myLists(); }
+  if (!ready) libLoaded = false;
+}
+
+async function refresh() { try { ST = await api('/api/state'); render(); } catch (e) {} }
+
+$('copyredir').onclick = () => { navigator.clipboard?.writeText($('redir').textContent).then(() => msg('cidmsg', 'Skopiowano Redirect URI')); };
+$('cidok').onclick = async () => {
+  try { await api('/api/spotify/client', { id: $('cid').value.trim() }); msg('cidmsg', 'Zapisano.'); refresh(); }
+  catch (e) { msg('cidmsg', e.message, true); }
+};
+
+function ctxRow(p) {
+  const it = el('div', 'item');
+  it.appendChild(thumb(p.image, p.uri === 'vi:liked' ? '♥' : '♫'));
+  const t = el('div', 't'); t.appendChild(el('div', 'n', p.name));
+  const sub = [p.kind, p.sub || p.owner, p.count != null ? p.count + ' utw.' : ''].filter(Boolean).join(' • ');
+  if (sub) t.appendChild(el('div', 's', sub));
+  it.appendChild(t);
+  it.onclick = () => {
+    msg('smsg', 'Wlaczam: ' + p.name + '…');
+    api('/api/spotify/play', { uri: p.uri, name: p.name, shuffle: $('shuf').checked })
+      .then(j => { msg('smsg', '▶ ' + p.name + ' (na ' + j.device + ')'); setTimeout(refresh, 800); })
+      .catch(e => msg('smsg', e.message, true));
+  };
+  return it;
+}
+async function myLists() {
+  $('slh').textContent = 'Moje playlisty';
+  const l = $('slist'); l.replaceChildren(el('div', 'note', 'Ladowanie…'));
+  try { const j = await api('/api/spotify/playlists'); l.replaceChildren(...j.items.map(ctxRow)); }
+  catch (e) { l.replaceChildren(el('div', 'note', e.message)); if (e.setup) refresh(); }
+}
+async function spSearch() {
+  const q = $('sq').value.trim(); if (!q) return myLists();
+  $('slh').textContent = 'Wyniki: ' + q;
+  const l = $('slist'); l.replaceChildren(el('div', 'note', 'Szukam…'));
+  try { const j = await api('/api/spotify/search?q=' + encodeURIComponent(q)); l.replaceChildren(...(j.items.length ? j.items.map(ctxRow) : [el('div', 'note', 'Nic nie znaleziono')])); }
+  catch (e) { l.replaceChildren(el('div', 'note', e.message)); }
+}
+$('sgo').onclick = spSearch; $('sq').addEventListener('keydown', e => { if (e.key === 'Enter') spSearch(); });
+$('mylists').onclick = () => { $('sq').value = ''; myLists(); };
+
+$('toggle').onclick = () => api('/api/ctl', { c: 'toggle' }).then(() => setTimeout(refresh, 600));
+$('next').onclick = () => api('/api/ctl', { c: 'next' }).then(() => setTimeout(refresh, 800));
+$('prev').onclick = () => api('/api/ctl', { c: 'prev' }).then(() => setTimeout(refresh, 800));
+let volT;
+$('vol').addEventListener('input', () => { volTouch = Date.now(); $('volv').textContent = $('vol').value + '%'; clearTimeout(volT); volT = setTimeout(() => api('/api/volume', { v: +$('vol').value }), 150); });
+
+async function init() {
+  try { ST = await api('/api/state'); } catch (e) { return; }
+  if (ST.spotify && ST.spotify.last) $('shuf').checked = !!ST.spotify.last.shuffle;
+  render();
+  if (!timer) timer = setInterval(refresh, 1500);
+}
+if (!PIN) showLogin(); else init();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

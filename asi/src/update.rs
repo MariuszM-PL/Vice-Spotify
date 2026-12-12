@@ -66,6 +66,9 @@ fn aside(me: &Path, what: &str) -> PathBuf {
 fn file_name(me: &Path) -> String { me.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() }
 
 /// `auto_update = false` (any spacing, `#` comments) in `vi_radio.toml`.
+/// gta-radio-plus: this build never downloads upstream releases (they would replace it).
+const PLUS_BUILD: bool = true;
+
 fn opted_out(toml: &str) -> bool {
     toml.lines().any(|l| {
         let l: String = l.split('#').next().unwrap_or("").chars().filter(|c| !c.is_whitespace()).collect();
@@ -265,6 +268,11 @@ fn run() {
     let (dir, me) = (crate::our_dir(), crate::our_path());
     confirm(&dir, &me, VERSION);
     let st = State::load(&dir);
+    // gta-radio-plus: an upstream release would replace this build and drop the extra sources
+    if PLUS_BUILD {
+        log("update: gta-radio-plus build; downloading upstream releases is off");
+        return;
+    }
     if opted_out(&std::fs::read_to_string(dir.join("vi_radio.toml")).unwrap_or_default()) {
         log("update: auto_update = false in vi_radio.toml; not checking");
         return;
@@ -767,7 +775,8 @@ mod tests {
         let Ok(d) = std::fs::read(&p) else { println!("no {} (build it first)", p.display()); return };
         imports_resolve(&d).unwrap();
         let name = b"WinHttpQueryHeaders\0";
-        let at = d.windows(name.len()).position(|w| w == name).expect("WinHttpQueryHeaders import");
+        // gta-radio-plus: the updater's download code is never called (PLUS_BUILD), so the linker leaves WinHTTP out
+        let Some(at) = d.windows(name.len()).position(|w| w == name) else { assert!(PLUS_BUILD, "WinHttpQueryHeaders import"); return };
         let mut e = d.clone();
         e[at + 7] = b'X';
         let err = imports_resolve(&e).unwrap_err();

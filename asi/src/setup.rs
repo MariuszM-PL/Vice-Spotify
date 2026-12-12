@@ -141,10 +141,23 @@ unsafe fn find_text_scan(key: u32) -> Option<usize> {
         VirtualQuery(s as *const _, &mut m, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) != 0 && m.State == MEM_COMMIT
             && (m.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0 && (m.BaseAddress as usize + m.RegionSize) > s + 16
     };
+    // gta-radio-plus: write-combined / uncached memory (the GPU upload heaps larp maps, several GB) reads about 100x
+    // slower than RAM: a scan through it took many minutes (2026-12-12). The text table is in an ordinary heap.
+    const PAGE_NOCACHE_: u32 = 0x200;
+    const PAGE_WRITECOMBINE_: u32 = 0x400;
+    let t0 = std::time::Instant::now();
+    let mut scanned: usize = 0;
+    let mut other: Option<usize> = None;
     while a < 0x7fff_ffff_0000 {
         if VirtualQuery(a as *const _, &mut mbi, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) == 0 { break; }
         let base = mbi.BaseAddress as usize; let size = mbi.RegionSize;
-        if mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) == 0 && size <= (512 << 20) {
+        if t0.elapsed().as_secs() >= 90 {
+            log(&format!("text scan: gave up after 90 s ({} MB scanned)", scanned >> 20));
+            return None;
+        }
+        if mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD | PAGE_NOCACHE_ | PAGE_WRITECOMBINE_)) == 0
+            && size <= (512 << 20) {
+            scanned += size;
             let words = std::slice::from_raw_parts(base as *const u32, size / 4);
             let mut i = 0;
             while i + 3 < words.len() {
@@ -154,7 +167,18 @@ unsafe fn find_text_scan(key: u32) -> Option<usize> {
                         let sp = rq(obj + 8);
                         if sp > 0x10000 && readable(sp) {
                             let s = std::slice::from_raw_parts(sp as *const u8, 10);
-                            if s == b"The Vault\0" || s.starts_with(b"Spotify") { return Some(obj); }
+                            if s == b"The Vault\0" || s.starts_with(b"Spotify") {
+                                log(&format!("text scan: found after {} MB in {:.1} s", scanned >> 20, t0.elapsed().as_secs_f32()));
+                                return Some(obj);
+                            }
+                            // gta-radio-plus: another game language names the station otherwise (2026-12-12, Polish):
+                            // an entry with the key whose object holds a short printable text is taken too
+                            let txt = std::slice::from_raw_parts(sp as *const u8, 48);
+                            let n = txt.iter().position(|&c| c == 0).unwrap_or(48);
+                            let printable = n >= 2 && n < 48 && std::str::from_utf8(&txt[..n]).map(|t| !t.chars().any(|c| c.is_control())).unwrap_or(false);
+                            log(&format!("text scan: key entry at {:#x}, obj {obj:#x}, text {:?}{}", base + i * 4,
+                                String::from_utf8_lossy(&txt[..n.min(40)]), if printable { "" } else { " (not text)" }));
+                            if printable && other.is_none() { other = Some(obj); }
                         }
                     }
                 }
@@ -163,7 +187,9 @@ unsafe fn find_text_scan(key: u32) -> Option<usize> {
         }
         a = base + size;
     }
-    None
+    if other.is_some() { log(&format!("text scan: no \"The Vault\" text; using the key's text in this game language ({} MB, {:.1} s)", scanned >> 20, t0.elapsed().as_secs_f32())); }
+    else { log(&format!("text scan: key not found ({} MB, {:.1} s)", scanned >> 20, t0.elapsed().as_secs_f32())); }
+    other
 }
 
 /// Point The Vault's text object at the clone page's label buffer holding `text`.

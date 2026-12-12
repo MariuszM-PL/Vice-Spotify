@@ -131,6 +131,9 @@ pub fn delay_s() -> f64 {
     f(&QAVG) as f64 / SR + OUT_LATENCY
 }
 
+/// gta-radio-plus: the station's volume from the phone panel (1.0 = as the game plays it).
+pub fn set_gain(g: f32) { GAIN.store(g.clamp(0.0, 1.5).to_bits(), Ordering::SeqCst); }
+
 /// Capture thread: one packet, interleaved stereo f32 as captured (None = silent packet of `frames`).
 pub fn push(data: Option<&[f32]>, frames: usize, now: f64) {
     if !FEED.load(Ordering::Relaxed) || frames == 0 { return; }

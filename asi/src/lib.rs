@@ -36,6 +36,10 @@ pub mod files;
 pub mod art;
 pub mod update;
 pub mod pad;
+// gta-radio-plus: the phone panel (playlists on the Spotify app of this PC, controls, volume)
+pub mod plus;
+pub mod connect;
+pub mod panel;
 
 /// The game build every address in this DLL is for: the Xbox Series master build 1.0.2.1 (larp maps it as
 /// larp-image-b99f876b74d4a77f.dll; other runtimes as <runtime>-image-<hash>.dll). Its PE header says this; it is only
@@ -64,6 +68,9 @@ static mut INSTANCE: HANDLE = std::ptr::null_mut();
 
 /// Log file next to the DLL: vi_radio.log (append).
 pub fn log(msg: &str) {
+    // gta-radio-plus: one writer at a time (lines of the extra threads came out interleaved)
+    static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = our_dir().join("vi_radio.log");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -190,9 +197,11 @@ unsafe fn wait_ready(image: usize) -> Option<usize> {
                 .iter().filter(|p| !p.1).map(|p| p.0).collect()
         };
         // the text entry may sit elsewhere on some launch: then set_name scans for it, so don't wait for it forever
-        let only_text = missing == ["station texts"] && t0.elapsed().as_secs() >= 120;
+        // gta-radio-plus: 15 s (was 120): the scan takes about 2 s now, and on larp builds other than the one this
+        // address was found on the text never shows up there (2026-12-12)
+        let only_text = missing == ["station texts"] && t0.elapsed().as_secs() >= 15;
         if missing.is_empty() || only_text {
-            if only_text { log("ready: station text not at the known address after 2 min; going on (set_name scans)"); }
+            if only_text { log("ready: station text not at the known address after 15 s; going on (set_name scans)"); }
             let waited = t0.elapsed().as_secs();
             if waited >= 2 {
                 log(&format!("ready after {waited} s; settling 5 s"));
@@ -293,6 +302,8 @@ fn start_up() -> u32 { unsafe {
     let ts = pe_timestamp(base);
     log(&format!("image header timestamp {ts:#x}{}", if ts == GAME_TIMESTAMP { "" } else { " (not 1.0.2.1's; edited by the runtime?)" }));
     BUILD_OK.store(true, Ordering::SeqCst);
+    // gta-radio-plus: the Spotify login and the panel need no game world: up from the main menu on
+    plus::start();
     let Some(r) = wait_ready(base) else { log("start-up stopped (unload requested or radio object gone)"); RUNNING.store(false, Ordering::SeqCst); return 1; };
     if !update::on_start() { RUNNING.store(false, Ordering::SeqCst); return 1; }
     let mut s = String::new();
@@ -333,7 +344,9 @@ fn start_up() -> u32 { unsafe {
     let _ = std::fs::write(our_dir().join("vi_radio_state.json"), state);
     log(&format!("step 2 done: clone {clone:#x}, state file written"));
     // step 5: the Spotify link (play/pause by station, song text, dance gate), in-process
-    if tbuf != 0 { link::start(); }
+    // gta-radio-plus: the link also runs without the song text (station name not found): it drives the sources
+    link::start();
+    if tbuf == 0 { log("songs: no song text on the wheel this time (station text not found); the station plays anyway"); }
     // self-update from GitHub releases (installed copies only, see update.rs)
     update::start();
     // from here on: keep our icon in The Vault's slot (the game streams that icon in when the wheel first shows our
