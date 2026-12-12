@@ -2,7 +2,7 @@
 //! playlist, RT / LT for the station's volume up / down (Vice-Spotify, plus.rs; LB / RB change the game's station
 //! with the wheel open, the triggers don't drive while d-pad left is held). Read
 //! straight from the controller through XInput (as larp reads it), only while the game window is in front; link.rs
-//! acts on a press only while the player's car radio plays our station. `controller_skip = false` in vi_radio.toml
+//! acts on a press only while the player's car radio plays our station. `controller_skip = false` in vice_spotify.toml
 //! turns it off. The game sees the buttons too (with the wheel open X, B and Y do nothing there).
 
 use crate::log;

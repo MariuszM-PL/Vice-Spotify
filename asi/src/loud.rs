@@ -10,7 +10,7 @@
 //! the next time it starts at its own. Streamed songs are measured too, for the log, and never changed.
 //!
 //! Which songs are local files is link.rs's call (Spotify's media session and its now-playing bar). Settings
-//! (vi_radio.toml): `normalize_local_files = false` leaves them alone; `local_files_lufs` is the target (-14; Spotify's
+//! (vice_spotify.toml): `normalize_local_files = false` leaves them alone; `local_files_lufs` is the target (-14; Spotify's
 //! "Loud" is -11, "Quiet" -19). With Spotify's own normalization off (audio.normalize_v2=false in its prefs) nothing is
 //! normalized, so local files are left alone too.
 use crate::log;
@@ -222,7 +222,7 @@ pub struct Loud {
 impl Loud {
     /// `on`: normalize_local_files; `target`: local_files_lufs.
     pub fn new(on: bool, target: f64) -> Self {
-        let path = crate::our_dir().join("vi_radio_loudness.txt");
+        let path = crate::our_dir().join("vice_spotify_loudness.txt");
         let kept = std::fs::read_to_string(&path).map(|t| parse(&t)).unwrap_or_default();
         let mut on = on;
         if !on {

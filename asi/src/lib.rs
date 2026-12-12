@@ -34,12 +34,11 @@ pub mod inject;
 pub mod loud;
 pub mod files;
 pub mod art;
-pub mod update;
 pub mod pad;
 // gta-radio-plus: the phone panel (playlists on the Spotify app of this PC, controls, volume)
 pub mod plus;
 pub mod connect;
-pub mod panel;
+pub mod spotify_api;
 pub mod spotify_app;
 
 /// The game build every address in this DLL is for: the Xbox Series master build 1.0.2.1 (larp maps it as
@@ -72,7 +71,7 @@ pub fn log(msg: &str) {
     // gta-radio-plus: one writer at a time (lines of the extra threads came out interleaved)
     static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let path = our_dir().join("vi_radio.log");
+    let path = our_dir().join("vice_spotify.log");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let _ = writeln!(f, "{:>6} {}", t % 100000, msg);
@@ -232,7 +231,7 @@ fn retry<T>(what: &str, tries: u32, secs: u64, mut f: impl FnMut() -> Result<T, 
 }
 
 /// A bug of ours that panics is logged, and ends only the thread it happened on: the background threads (std threads:
-/// link, files, update) and the start-up thread (main_thread catches it) stop, the game goes on; the beat capture
+/// link, files) and the start-up thread (main_thread catches it) stop, the game goes on; the beat capture
 /// restarts a few times first (beat.rs run), and the link thread puts Spotify's volume back (inject.rs). Release builds
 /// unwind for this (Cargo.toml); with panic = "abort" up to v0.3.1 any such slip ended the whole game, without a larp
 /// crash report (v0.3.1: the beat thread, after a long session). A panic inside a game hook still ends the game: it
@@ -255,7 +254,9 @@ unsafe extern "system" fn main_thread(_: *mut core::ffi::c_void) -> u32 {
 }
 
 fn start_up() -> u32 { unsafe {
-    log(&format!("vi_radio loaded from {}", our_dir().display()));
+    let moved = spotify_api::migrate(&our_dir());
+    log(&format!("vice_spotify loaded from {}", our_dir().display()));
+    if !moved.is_empty() { log(&format!("data files of an older version: {}", moved.join(", "))); }
     // one active copy per game process
     let name: Vec<u16> = format!("Local\\vi_radio_{}", std::process::id()).encode_utf16().chain(Some(0)).collect();
     let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
@@ -267,18 +268,12 @@ fn start_up() -> u32 { unsafe {
     }
     INSTANCE = h; ACTIVE.store(true, Ordering::SeqCst);
     // the game image, by its code. A process with none (a launcher that also loads .asi files) never gets past this and
-    // is not counted as a start by the updater. A runtime's image module with other code for a minute: another build.
-    let mut booted = false;
+    // waits here. A runtime's image module with other code for a minute: another build.
     let mut other_since: Option<std::time::Instant> = None;
     let mut waited_logged = false;
     let t0 = std::time::Instant::now();
     let (base, _size) = loop {
         let scan = scan_modules();
-        if !booted && !matches!(scan, Scan::Nothing) {
-            booted = true;
-            // a just-updated version that keeps failing: the previous one is back from the next start (update.rs)
-            if !update::on_boot() { RUNNING.store(false, Ordering::SeqCst); return 1; }
-        }
         match scan {
             Scan::Game { base, size, name, sig } => {
                 log(&format!("game image {name} at {base:#x} size {size:#x}: code of build 1.0.2.1 ({}/{} sites)", sig.0, sig.1));
@@ -290,7 +285,6 @@ fn start_up() -> u32 { unsafe {
                 if since.elapsed().as_secs() >= 60 {
                     log(&format!("unsupported game build: {name} has other code ({}/{} sites of the Xbox build 1.0.2.1); \
                                   nothing patched, the radio stays as it is", sig.0, sig.1));
-                    update::on_unsupported();
                     RUNNING.store(false, Ordering::SeqCst);
                     return 1;
                 }
@@ -306,7 +300,6 @@ fn start_up() -> u32 { unsafe {
     // gta-radio-plus: the Spotify login and the panel need no game world: up from the main menu on
     plus::start();
     let Some(r) = wait_ready(base) else { log("start-up stopped (unload requested or radio object gone)"); RUNNING.store(false, Ordering::SeqCst); return 1; };
-    if !update::on_start() { RUNNING.store(false, Ordering::SeqCst); return 1; }
     let mut s = String::new();
     let _ = write!(s, "radio object {:#x}: stations {} wheel {} current {:#x} radio_on {}", r, game::station_count(r),
                    game::wheel_count(r), game::current_station(r), game::radio_on(r));
@@ -342,14 +335,12 @@ fn start_up() -> u32 { unsafe {
     let state = format!("{{\"pid\": {}, \"image\": {}, \"R\": {}, \"clone\": {}, \"label\": {}, \"title\": {}, \"artist\": {}, \"gen\": {}, \"link\": \"dll\"}}
 ",
                         std::process::id(), base, r, clone, clone + setup::NAME_OFF, tbuf, abuf, sgen);
-    let _ = std::fs::write(our_dir().join("vi_radio_state.json"), state);
+    let _ = std::fs::write(our_dir().join("vice_spotify_state.json"), state);
     log(&format!("step 2 done: clone {clone:#x}, state file written"));
     // step 5: the Spotify link (play/pause by station, song text, dance gate), in-process
     // gta-radio-plus: the link also runs without the song text (station name not found): it drives the sources
     link::start();
     if tbuf == 0 { log("songs: no song text on the wheel this time (station text not found); the station plays anyway"); }
-    // self-update from GitHub releases (installed copies only, see update.rs)
-    update::start();
     // from here on: keep our icon in The Vault's slot (the game streams that icon in when the wheel first shows our
     // row, and may stream it again later) until an unload asks us to stop (vi_link_stop -> QUIT)
     while !QUIT.load(Ordering::SeqCst) {

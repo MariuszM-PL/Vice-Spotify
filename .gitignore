@@ -19,6 +19,13 @@
 !/asi/rust-toolchain.toml
 !/asi/src/
 
+!/launcher/
+/launcher/*
+!/launcher/Cargo.toml
+!/launcher/Cargo.lock
+!/launcher/rust-toolchain.toml
+!/launcher/src/
+
 !/tools/
 /tools/*
 !/tools/make_icon.py

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vice-Spotify</title>
+<style>
+  :root {
+    --night:#0f0420; --night2:#1a0832; --card:rgba(34,12,58,.78); --card2:rgba(48,17,80,.6);
+    --pink:#ff3ea5; --hot:#ff2e7e; --orange:#ff9a3c; --sun:#ffd166; --cyan:#2de2e6; --green:#1ed760;
+    --fg:#fff4fb; --dim:#bba6cc; --line:rgba(255,62,165,.22);
+    --radius:18px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    color:var(--fg); font:14.5px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    background:radial-gradient(120% 70% at 85% 0%, #3a0d52 0%, transparent 55%), linear-gradient(180deg, var(--night2), var(--night) 60%);
+    display:flex; flex-direction:column; overflow:hidden; user-select:none;
+  }
+  ::selection { background:rgba(255,62,165,.4); }
+  button, input { font:inherit; color:inherit; }
+
+  /* ---------- header: Vice City sunset ---------- */
+  header { position:relative; height:168px; flex:none; overflow:hidden;
+    background:linear-gradient(180deg, #12042a 0%, #3b0b55 38%, #9b1f72 72%, #ff6a5a 100%); }
+  .stars { position:absolute; inset:0 0 40% 0; background-image:
+      radial-gradient(1.2px 1.2px at 12% 22%, #fff9, transparent), radial-gradient(1px 1px at 28% 12%, #fff7, transparent),
+      radial-gradient(1.4px 1.4px at 44% 30%, #fffa, transparent), radial-gradient(1px 1px at 61% 16%, #fff6, transparent),
+      radial-gradient(1.2px 1.2px at 74% 8%, #fff8, transparent), radial-gradient(1px 1px at 90% 26%, #fff6, transparent),
+      radial-gradient(1px 1px at 6% 40%, #fff5, transparent), radial-gradient(1.3px 1.3px at 36% 44%, #fff7, transparent); }
+  .sun { position:absolute; right:clamp(30px, 14vw, 190px); bottom:46px; width:150px; height:150px; border-radius:50%;
+    background:linear-gradient(180deg, #ffe27a 0%, #ffb347 38%, #ff5f8f 70%, #ff2e8e 100%);
+    box-shadow:0 0 60px 14px rgba(255,90,140,.45);
+    -webkit-mask:linear-gradient(180deg, #000 0 52%, transparent 52% 56%, #000 56% 63%, transparent 63% 68%, #000 68% 74%,
+                                 transparent 74% 80%, #000 80% 85%, transparent 85% 92%, #000 92%);
+            mask:linear-gradient(180deg, #000 0 52%, transparent 52% 56%, #000 56% 63%, transparent 63% 68%, #000 68% 74%,
+                                 transparent 74% 80%, #000 80% 85%, transparent 85% 92%, #000 92%); }
+  .ground { position:absolute; left:-20%; right:-20%; bottom:0; height:46px; background:linear-gradient(180deg, #2a0844, var(--night2));
+    border-top:2px solid #ff6ac0; box-shadow:0 -4px 22px rgba(255,62,165,.55); overflow:hidden; perspective:120px; }
+  .grid { position:absolute; inset:-60px 0 0 0; transform:rotateX(62deg); transform-origin:top;
+    background-image:linear-gradient(rgba(255,62,165,.55) 1px, transparent 1px), linear-gradient(90deg, rgba(255,62,165,.55) 1px, transparent 1px);
+    background-size:44px 22px; animation:drive 2.4s linear infinite; }
+  @keyframes drive { to { background-position:0 22px; } }
+  @media (prefers-reduced-motion: reduce) { .grid { animation:none; } }
+  .palm { position:absolute; bottom:44px; height:128px; fill:#12021f; opacity:.92; }
+  .palm.p1 { right:clamp(4px, 4vw, 70px); } .palm.p2 { right:clamp(180px, 28vw, 380px); height:96px; transform:scaleX(-1); opacity:.8; }
+  .brand { position:absolute; left:28px; top:22px; }
+  .vice { font:900 italic 54px/0.9 "Segoe UI Black","Segoe UI",sans-serif; letter-spacing:.01em;
+    background:linear-gradient(180deg, #ffb3dc 0%, #ff4fa9 45%, #ff2e7e 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 14px rgba(255,62,165,.65)) drop-shadow(0 3px 0 #3a0430); }
+  .radio { margin-top:8px; font:800 13px/1 "Segoe UI",sans-serif; letter-spacing:.32em; color:var(--green); text-shadow:0 0 10px rgba(30,215,96,.55); }
+  .tag { margin-top:8px; font-size:12.5px; color:#ffe9f6cc; }
+  .lang { position:absolute; right:18px; top:16px; height:30px; padding:0 14px; border-radius:15px; cursor:pointer;
+    background:rgba(10,2,22,.45); border:1px solid rgba(255,255,255,.25); font-weight:800; letter-spacing:.06em; backdrop-filter:blur(6px); }
+  .lang:hover { background:rgba(10,2,22,.7); border-color:var(--pink); }
+
+  /* ---------- content ---------- */
+  main { flex:1; overflow:auto; padding:18px 18px 10px; }
+  .wrap { max-width:1040px; margin:0 auto; display:grid; gap:16px; grid-template-columns:1fr; }
+  @media (min-width:820px) {
+    .wrap { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); height:100%; }
+    .col-scroll { grid-column:1; grid-row:1; padding-right:4px; }
+    #lists { grid-column:2; grid-row:1; min-height:0; }
+    #lists .list { flex:1; max-height:none; }
+    main { overflow:hidden; }
+    .col-scroll { overflow:auto; min-height:0; }
+    .wrap.solo { grid-template-columns:minmax(0,1fr); max-width:640px; }
+  }
+  .card { flex:none; position:relative; background:var(--card); border-radius:var(--radius); padding:16px 18px; display:flex; flex-direction:column; gap:10px;
+    border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); }
+  .card::before { content:""; position:absolute; inset:0 0 auto 0; height:2px; border-radius:var(--radius) var(--radius) 0 0;
+    background:linear-gradient(90deg, var(--pink), var(--orange) 50%, transparent); opacity:.7; }
+  h2 { margin:0; font:800 12.5px/1 "Segoe UI",sans-serif; letter-spacing:.14em; color:var(--orange); text-transform:uppercase; display:flex; align-items:center; gap:8px; }
+  h2 .hint { margin-left:auto; color:var(--dim); font-weight:600; letter-spacing:.04em; text-transform:none; font-size:12px; }
+  .muted { color:var(--dim); font-size:13px; }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .spacer { flex:1; }
+
+  /* account */
+  .who { display:flex; align-items:center; gap:12px; }
+  .avatar { width:44px; height:44px; border-radius:50%; flex:none; display:grid; place-items:center; font:900 18px "Segoe UI",sans-serif; color:#16031f;
+    background:linear-gradient(135deg, var(--green), #7dffb0); box-shadow:0 0 16px rgba(30,215,96,.4); }
+  .who .name { font-weight:700; font-size:15.5px; }
+  .ok { color:var(--green); font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:6px; }
+  .ok::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); }
+  .steps { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px; counter-reset:s; }
+  .steps li { display:flex; gap:10px; align-items:baseline; counter-increment:s; font-size:13.5px; }
+  .steps li::before { content:counter(s); flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font:800 12px "Segoe UI";
+    background:linear-gradient(135deg, var(--pink), var(--orange)); color:#fff; transform:translateY(5px); }
+  .cidhint { font-size:12.5px; margin-top:6px; min-height:1em; }
+  .cidhint.good { color:var(--green); } .cidhint.bad { color:#ff8fb1; }
+  .steps b { color:var(--fg); font-weight:700; }
+  code { font:13px "Cascadia Code",Consolas,monospace; color:var(--cyan); background:rgba(0,0,0,.3); padding:2px 7px; border-radius:6px; }
+  a { color:var(--cyan); text-decoration:none; cursor:pointer; } a:hover { text-decoration:underline; }
+
+  /* controls */
+  .btn { border:1px solid rgba(255,255,255,.14); background:var(--card2); border-radius:12px; padding:8px 14px; cursor:pointer; font-weight:600; font-size:13.5px; transition:.15s; }
+  .btn:hover { border-color:var(--pink); background:rgba(255,62,165,.14); }
+  .btn.small { padding:5px 11px; font-size:12.5px; border-radius:10px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .go { border:0; background:var(--green); color:#03140a; border-radius:999px; padding:10px 22px; font-weight:800; font-size:14.5px; cursor:pointer;
+    box-shadow:0 6px 22px rgba(30,215,96,.35); transition:transform .12s, box-shadow .12s; }
+  .go:hover { transform:translateY(-1px); box-shadow:0 8px 28px rgba(30,215,96,.5); }
+  .go:active { transform:translateY(1px); }
+  .go:disabled { opacity:.6; cursor:default; transform:none; }
+  input[type=text] { width:100%; background:rgba(8,2,18,.65); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px 12px; outline:none; font-size:14px; user-select:text; }
+  input[type=text]:focus { border-color:var(--pink); box-shadow:0 0 0 3px rgba(255,62,165,.18); }
+  input.mono { font-family:"Cascadia Code",Consolas,monospace; font-size:13px; }
+
+  .switch { display:flex; align-items:center; gap:12px; cursor:pointer; padding:3px 0; font-size:14px; }
+  .switch input { display:none; }
+  .switch .track { position:relative; flex:none; width:40px; height:22px; border-radius:11px; background:#3a1a58; transition:.2s; }
+  .switch .track::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#bba6cc; transition:.2s; }
+  .switch input:checked + .track { background:var(--green); box-shadow:0 0 12px rgba(30,215,96,.35); }
+  .switch input:checked + .track::after { left:21px; background:#fff; }
+  .switch span.l { color:var(--dim); } .switch input:checked ~ span.l { color:var(--fg); }
+
+  .vol { display:flex; align-items:center; gap:12px; }
+  input[type=range] { -webkit-appearance:none; appearance:none; flex:1; height:6px; border-radius:3px; outline:none; cursor:pointer;
+    background:linear-gradient(90deg, var(--pink), var(--orange)) 0/var(--p,66%) 100% no-repeat, #3a1a58; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px rgba(255,62,165,.35); }
+  .pill { min-width:56px; text-align:center; padding:4px 10px; border-radius:999px; background:rgba(8,2,18,.6); font-weight:700; font-size:13px; }
+
+  /* playlists */
+  .list { display:flex; flex-direction:column; gap:4px; overflow:auto; max-height:340px; margin:0 -6px; padding:0 6px; }
+  .item { display:flex; align-items:center; gap:12px; padding:9px 10px; border-radius:12px; cursor:pointer; border:1px solid transparent; transition:background .12s; }
+  .item:hover { background:rgba(255,255,255,.05); }
+  .item.on { background:rgba(255,62,165,.13); border-color:rgba(255,62,165,.45); }
+  .badge { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font:800 12px "Segoe UI";
+    border:1.5px solid rgba(187,166,204,.5); color:transparent; }
+  .item.on .badge { border:0; color:#fff; background:linear-gradient(135deg, var(--pink), var(--hot)); box-shadow:0 0 10px rgba(255,62,165,.5); }
+  .item .n { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); }
+  .item.on .n { color:var(--fg); font-weight:600; }
+  .liked { width:20px; text-align:center; color:var(--pink); }
+  .empty { color:var(--dim); font-size:13px; padding:10px 4px; }
+  .skeleton { height:38px; border-radius:12px; background:linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size:200% 100%; animation:sh 1.2s infinite; }
+  @keyframes sh { to { background-position:-200% 0; } }
+
+  /* footer */
+  footer { flex:none; display:flex; align-items:center; gap:14px; padding:12px 20px; background:rgba(8,2,18,.7); border-top:1px solid var(--line); backdrop-filter:blur(8px); }
+  .status { flex:1; min-width:0; font-size:12.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .status.err { color:#ff8fb1; }
+  .keys { font-size:12px; color:var(--dim); white-space:nowrap; }
+  .keys b { color:var(--fg); background:rgba(255,255,255,.08); border-radius:6px; padding:1px 6px; margin:0 1px; font-weight:700; }
+  @media (max-width:640px) { .keys { display:none; } .brand { left:18px; } .vice { font-size:44px; } }
+  footer .go { padding:12px 34px; font-size:15.5px; }
+  .warn { max-width:1040px; margin:0 auto 12px; padding:10px 14px; border-radius:12px; background:rgba(255,80,120,.12); border:1px solid rgba(255,80,120,.4); color:#ffc2d4; font-size:13px; }
+
+  ::-webkit-scrollbar { width:10px; } ::-webkit-scrollbar-thumb { background:rgba(255,62,165,.28); border-radius:5px; border:2px solid transparent; background-clip:padding-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="stars"></div>
+  <div class="sun"></div>
+  <svg class="palm p2" viewBox="0 0 100 130" aria-hidden="true"><path d="M52 128c-2-30 0-58 6-84l3 1c-5 26-7 54-5 83zM58 46c-10-6-24-6-36 2 10-12 26-14 38-6-6-10-18-16-32-14 15-6 30 0 36 10 0-12-8-22-20-28 14 2 24 12 24 26 6-10 18-14 30-12-12 2-22 10-26 20 10-4 22-2 30 6-10-4-22-4-30 2 8 2 16 8 18 16-8-8-18-12-28-12z"/></svg>
+  <svg class="palm p1" viewBox="0 0 100 130" aria-hidden="true"><path d="M52 128c-2-30 0-58 6-84l3 1c-5 26-7 54-5 83zM58 46c-10-6-24-6-36 2 10-12 26-14 38-6-6-10-18-16-32-14 15-6 30 0 36 10 0-12-8-22-20-28 14 2 24 12 24 26 6-10 18-14 30-12-12 2-22 10-26 20 10-4 22-2 30 6-10-4-22-4-30 2 8 2 16 8 18 16-8-8-18-12-28-12z"/></svg>
+  <div class="ground"><div class="grid"></div></div>
+  <div class="brand">
+    <div class="vice">VICE</div>
+    <div class="radio">SPOTIFY · RADIO</div>
+    <div class="tag" id="tag"></div>
+  </div>
+  <button class="lang" id="lang"></button>
+</header>
+
+<main>
+  <div class="warn" id="warn" hidden></div>
+  <div class="wrap">
+    <div class="col-scroll" style="display:flex;flex-direction:column;gap:16px">
+      <section class="card" id="account"></section>
+      <section class="card" id="settings">
+        <h2 id="h-settings"></h2>
+        <div>
+          <div class="muted" id="l-game" style="margin-bottom:6px"></div>
+          <div class="row" style="flex-wrap:nowrap">
+            <input type="text" id="game" class="mono" spellcheck="false" placeholder="C:\...\larp.exe" style="flex:1;min-width:0">
+            <button class="btn" id="browse" style="flex:none"></button>
+          </div>
+        </div>
+        <div>
+          <div class="muted" id="l-volume"></div>
+          <div class="vol"><input type="range" id="volume" min="0" max="150" step="5"><span class="pill" id="volv"></span></div>
+        </div>
+        <div id="options"></div>
+      </section>
+    </div>
+    <section class="card" id="lists" hidden>
+      <h2><span id="h-lists"></span><span class="hint">D-PAD ← + Y</span></h2>
+      <div class="muted" id="l-lists"></div>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="shuffle"><span class="track"></span><span class="l" id="l-shuffle"></span></label>
+        <span class="spacer"></span>
+        <button class="btn small" id="clear"></button>
+        <button class="btn small" id="refresh"></button>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="status" id="status"></div>
+  <div class="keys" id="keys"></div>
+  <button class="go" id="play"></button>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const send = o => window.ipc.postMessage(JSON.stringify(o));
+const T = {
+  en: { tag:"Your Spotify on GTA VI's radio wheel", account:"Spotify account", connected:"Connected", relogin:"Log in again", logout:"Log out",
+        intro:"Once, about 2 minutes: make your own free Spotify app and paste its Client ID here. The controller's playlists need it.",
+        s1:"Open Spotify for Developers", s1b:"and log in with your Spotify account.",
+        s2:"Click <b>Create app</b>. App name and description: anything, e.g. <b>Vice-Spotify</b>.",
+        s3:"In <b>Redirect URIs</b> paste this address and click <b>Add</b>:", copy:"Copy",
+        s4:"Tick <b>Web API</b>, tick the terms checkbox, click <b>Save</b>.",
+        s5:"Click <b>Settings</b> (top right), copy the <b>Client ID</b>, then click <b>Paste</b> here:",
+        s6:"Click <b>Log in with Spotify</b> and press <b>Agree</b> in the browser. Done.",
+        paste:"📋 Paste", cidOk:"✓ Looks right", cidBad:"A Client ID is 32 letters and digits (not the Client secret).",
+        login:"Log in with Spotify", waiting:"Waiting for the browser…",
+        settings:"Settings", volume:"Station volume", game:"The game's start file (larp.exe or your .cmd)",
+        lists:"Controller playlists", listsHint:"Click to add them in order. None picked: all of them.", shuffle:"Shuffle",
+        refresh:"↻ Refresh", clear:"Clear", liked:"Liked Songs", none:"No playlists", play:"▶  Play",
+        keys:"In the car, hold <b>←</b> + <b>B</b>/<b>X</b> song · <b>Y</b> playlist · <b>RT</b>/<b>LT</b> volume",
+        nomod:"vice_spotify.asi is not next to this program: put both in the game's mods folder." },
+  pl: { tag:"Twoje Spotify na kole radia w GTA VI", account:"Konto Spotify", connected:"Połączono", relogin:"Zaloguj ponownie", logout:"Wyloguj",
+        intro:"Raz, około 2 minut: załóż własną, darmową aplikację Spotify i wklej tu jej Client ID. Potrzebne do playlist z pada.",
+        s1:"Otwórz Spotify for Developers", s1b:"i zaloguj się swoim kontem Spotify.",
+        s2:"Kliknij <b>Create app</b>. Nazwa i opis: dowolne, np. <b>Vice-Spotify</b>.",
+        s3:"W <b>Redirect URIs</b> wklej ten adres i kliknij <b>Add</b>:", copy:"Kopiuj",
+        s4:"Zaznacz <b>Web API</b>, zaznacz zgodę na warunki, kliknij <b>Save</b>.",
+        s5:"Kliknij <b>Settings</b> (prawy górny róg), skopiuj <b>Client ID</b>, potem kliknij tu <b>Wklej</b>:",
+        s6:"Kliknij <b>Zaloguj ze Spotify</b> i w przeglądarce naciśnij <b>Agree</b>. Gotowe.",
+        paste:"📋 Wklej", cidOk:"✓ Wygląda dobrze", cidBad:"Client ID to 32 litery i cyfry (nie Client secret).",
+        login:"Zaloguj ze Spotify", waiting:"Czekam na przeglądarkę…",
+        settings:"Ustawienia", volume:"Głośność stacji", game:"Plik startowy gry (larp.exe albo Twój .cmd)",
+        lists:"Playlisty pod pad", listsHint:"Klikaj, by dodać w kolejności. Bez wyboru: wszystkie.", shuffle:"Losowo",
+        refresh:"↻ Odśwież", clear:"Wyczyść", liked:"Polubione utwory", none:"Brak playlist", play:"▶  Graj",
+        keys:"W aucie trzymaj <b>←</b> + <b>B</b>/<b>X</b> piosenka · <b>Y</b> playlista · <b>RT</b>/<b>LT</b> głośność",
+        nomod:"Obok tego programu nie ma vice_spotify.asi: włóż oba do folderu mods gry." }
+};
+let S = null, t = T.pl, saveTimer = null;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function settings() {
+  const options = {};
+  document.querySelectorAll('#options input').forEach(i => options[i.dataset.key] = i.checked);
+  return { cmd:'settings', shuffle:$('shuffle').checked, volume:+$('volume').value, game:$('game').value, options };
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => send(settings()), 250); }
+
+function account() {
+  const hadFocus = !!document.activeElement && document.activeElement.id === 'cid';
+  const a = $('account'); a.replaceChildren();
+  a.appendChild(el('h2', null, t.account));
+  if (S.logged_in) {
+    const who = el('div', 'who');
+    who.appendChild(el('div', 'avatar', (S.user || 'S').trim().charAt(0).toUpperCase()));
+    const col = el('div'); col.appendChild(el('div', 'name', S.user || 'Spotify')); col.appendChild(el('div', 'ok', t.connected));
+    who.appendChild(col); a.appendChild(who);
+    const r = el('div', 'row');
+    const b1 = el('button', 'btn', t.relogin); b1.onclick = () => send({ cmd:'login', client_id:S.client_id });
+    const b2 = el('button', 'btn', t.logout); b2.onclick = () => send({ cmd:'logout' });
+    r.append(b1, b2); a.appendChild(r);
+    return;
+  }
+  a.appendChild(el('div', 'muted', t.intro));
+  if (cidDraft == null) cidDraft = S.client_id || '';
+  if (S.paste) cidDraft = S.paste;
+  const ol = el('ol', 'steps');
+  const html = (s) => { const x = el('span'); x.innerHTML = s; return x; }; // our own dictionary text only
+  // 1: the dashboard
+  const li1 = el('li'); const s1 = el('span');
+  const link = el('button', 'btn small', '↗ ' + t.s1); link.onclick = () => send({ cmd:'open', url:'https://developer.spotify.com/dashboard' });
+  s1.append(link, ' ' + t.s1b); li1.appendChild(s1);
+  // 2: create app
+  const li2 = el('li'); li2.appendChild(html(t.s2));
+  // 3: the redirect URI
+  const li3 = el('li'); const s3 = el('span'); s3.append(html(t.s3), ' ', el('code', null, S.redirect), ' ');
+  const cp = el('button', 'btn small', '📋 ' + t.copy); cp.onclick = () => send({ cmd:'copy', text:S.redirect }); s3.appendChild(cp); li3.appendChild(s3);
+  // 4: Web API, Save
+  const li4 = el('li'); li4.appendChild(html(t.s4));
+  // 5: the Client ID
+  const li5 = el('li'); const s5 = el('div'); s5.style.flex = '1'; s5.appendChild(html(t.s5));
+  const row = el('div', 'row'); row.style.flexWrap = 'nowrap'; row.style.marginTop = '8px';
+  const inp = el('input', 'mono'); inp.type = 'text'; inp.id = 'cid'; inp.placeholder = 'Client ID'; inp.spellcheck = false;
+  inp.value = cidDraft; inp.style.flex = '1'; inp.style.minWidth = '0';
+  const pb = el('button', 'btn', t.paste); pb.style.flex = 'none'; pb.onclick = () => send({ cmd:'paste' });
+  row.append(inp, pb); s5.appendChild(row);
+  const hint = el('div', 'cidhint'); s5.appendChild(hint); li5.appendChild(s5);
+  // 6: log in
+  const li6 = el('li'); li6.appendChild(html(t.s6));
+  ol.append(li1, li2, li3, li4, li5, li6); a.appendChild(ol);
+  const go = el('button', 'go', S.logging_in ? t.waiting : t.login); go.style.alignSelf = 'flex-start';
+  const check = () => {
+    cidDraft = inp.value;
+    const id = (inp.value.match(/(?:^|[^0-9a-fA-F])([0-9a-fA-F]{32})(?![0-9a-fA-F])/) || [])[1];
+    hint.textContent = !inp.value.trim() ? '' : id ? t.cidOk : t.cidBad;
+    hint.className = 'cidhint ' + (id ? 'good' : 'bad');
+    go.disabled = S.logging_in || !id;
+    return id;
+  };
+  inp.oninput = check;
+  go.onclick = () => { const id = check(); if (id) send({ cmd:'login', client_id:id }); };
+  check();
+  a.appendChild(go);
+  if (hadFocus) inp.focus();
+}
+let cidDraft = null;
+
+function lists() {
+  $('lists').hidden = !S.logged_in;
+  document.querySelector('.wrap').classList.toggle('solo', !S.logged_in);
+  if (!S.logged_in) return;
+  const box = $('list'); box.replaceChildren();
+  if (S.loading && !S.lists.length) { for (let i = 0; i < 6; i++) box.appendChild(el('div', 'skeleton')); return; }
+  if (!S.lists.length) { box.appendChild(el('div', 'empty', t.none)); return; }
+  for (const p of S.lists) {
+    const i = S.pad.indexOf(p.uri);
+    const it = el('div', 'item' + (i >= 0 ? ' on' : ''));
+    it.appendChild(el('div', 'badge', i >= 0 ? String(i + 1) : ''));
+    it.appendChild(el('div', 'n', p.name));
+    if (p.uri === 'vi:liked') it.appendChild(el('div', 'liked', '♥'));
+    it.onclick = () => send({ cmd:'pad', uri:p.uri });
+    box.appendChild(it);
+  }
+}
+
+function options() {
+  const box = $('options'); box.replaceChildren();
+  for (const o of S.options) {
+    const l = el('label', 'switch');
+    const c = el('input'); c.type = 'checkbox'; c.checked = o.on; c.dataset.key = o.key; c.onchange = saveSoon;
+    l.append(c, el('span', 'track'), el('span', 'l', o.label));
+    box.appendChild(l);
+  }
+}
+
+window.render = function (state) {
+  S = state; t = S.pl ? T.pl : T.en;
+  document.documentElement.lang = S.pl ? 'pl' : 'en';
+  $('tag').textContent = t.tag;
+  $('lang').textContent = S.pl ? 'EN' : 'PL';
+  $('warn').hidden = S.mod_found; $('warn').textContent = t.nomod;
+  $('browse').textContent = S.pl ? '📂 Przeglądaj…' : '📂 Browse…';
+  $('h-settings').textContent = t.settings; $('l-volume').textContent = t.volume; $('l-game').textContent = t.game;
+  $('h-lists').textContent = t.lists; $('l-lists').textContent = t.listsHint; $('l-shuffle').textContent = t.shuffle;
+  $('refresh').textContent = t.refresh; $('refresh').disabled = S.loading;
+  $('clear').textContent = t.clear; $('clear').hidden = !S.pad.length;
+  $('play').textContent = t.play; $('keys').innerHTML = t.keys; // from the dictionary above only
+  $('shuffle').checked = S.shuffle;
+  if (document.activeElement !== $('volume')) { $('volume').value = S.volume; volLabel(); }
+  if (document.activeElement !== $('game')) $('game').value = S.game;
+  $('status').textContent = S.status; $('status').className = 'status' + (S.error ? ' err' : '');
+  account(); lists(); options();
+};
+
+function volLabel() { const v = +$('volume').value; $('volv').textContent = v + '%'; $('volume').style.setProperty('--p', (v / 150 * 100) + '%'); }
+$('volume').oninput = volLabel;
+$('volume').onchange = saveSoon;
+$('game').onchange = saveSoon;
+$('shuffle').onchange = saveSoon;
+$('lang').onclick = () => send({ cmd:'lang' });
+$('browse').onclick = () => send({ cmd:'browse' });
+$('refresh').onclick = () => send({ cmd:'refresh' });
+$('clear').onclick = () => send({ cmd:'pad_clear' });
+$('play').onclick = () => { $('play').disabled = true; send(settings()); send({ cmd:'play' }); setTimeout(() => $('play').disabled = false, 3000); };
+document.addEventListener('contextmenu', e => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
+send({ cmd:'init' });
+</script>
+</body>
+</html>

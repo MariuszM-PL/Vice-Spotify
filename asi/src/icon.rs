@@ -207,6 +207,68 @@ unsafe fn art(image: usize) {
     log(&format!("icon: cover -> texture {t:#x} (buffer {slot})"));
 }
 
+/// Our texture's memory field: the address of the pixels it was placed over.
+const TEX_MEMORY: usize = 0x18;
+const TEX_WORDS: usize = 0x70 / 8;
+/// The base texture's words as made (diagnostics: a word the title changes later is said once).
+static SNAP: Mutex<(usize, [usize; TEX_WORDS], u16)> = Mutex::new((0, [0; TEX_WORDS], 0));
+static REMADE: AtomicUsize = AtomicUsize::new(0);
+static REMADE_AT: Mutex<Option<Instant>> = Mutex::new(None);
+const REMAKE_MAX: usize = 50;
+
+unsafe fn snapshot(t: usize) {
+    if let Ok(mut s) = SNAP.lock() {
+        let mut w = [0usize; TEX_WORDS];
+        for (i, x) in w.iter_mut().enumerate() { *x = rq(t + 8 * i); }
+        *s = (t, w, 0);
+    }
+}
+
+/// The title's mip streaming of The Vault's icon can take the texture in that icon's slot (ours) for its own: it
+/// writes a mip handle where our pixels' address was (+0x18), and the view it writes then reads the handle's bytes as
+/// our description, which shows nothing (larp logs "a view of handle ... with description ..., not the handle's" once;
+/// it happens in some sessions only, as the game streams that icon). A new texture over the same pixels takes the
+/// slot then; keep() swaps it in as it would after a reload.
+unsafe fn watch(image: usize) {
+    let (t, buf) = (ICON_TEX.load(Ordering::SeqCst), ICON_BUF.load(Ordering::SeqCst));
+    if t == 0 || buf == 0 { return; }
+    // diagnostics: any other word of the texture the title changes, once per word
+    if let Ok(mut s) = SNAP.lock() {
+        if s.0 == t {
+            for i in 0..TEX_WORDS {
+                let now = rq(t + 8 * i);
+                if now != s.1[i] && s.2 & (1 << i) == 0 {
+                    s.2 |= 1 << i;
+                    log(&format!("icon: texture {t:#x} +{:#x} changed by the title: {:#x} -> {now:#x}", 8 * i, s.1[i]));
+                }
+            }
+        }
+    }
+    let mem = rq(t + TEX_MEMORY);
+    if mem == buf { return; }
+    let n = REMADE.load(Ordering::SeqCst);
+    if n >= REMAKE_MAX {
+        if n == REMAKE_MAX { REMADE.store(n + 1, Ordering::SeqCst); log("icon: remade 50 times this session; leaving it as it is"); }
+        return;
+    }
+    if let Ok(mut at) = REMADE_AT.lock() {
+        if at.is_some_and(|a| a.elapsed() < Duration::from_secs(1)) { return; }
+        *at = Some(Instant::now());
+    }
+    let n2 = create_over(image, buf);
+    let record = view_record(n2);
+    if n2 == 0 || record == 0 { log("icon: the title took our texture; a new one could not be made yet (trying again)"); return; }
+    REMADE.store(n + 1, Ordering::SeqCst);
+    // an open wheel may still draw the old texture's view: it reads the new record too
+    retarget_view(rq(t + 0x28), record);
+    ICON_RECORD.store(record, Ordering::SeqCst);
+    let _ = TEX.compare_exchange(t, n2, Ordering::SeqCst, Ordering::SeqCst); // the Spotify icon shown: the new one
+    ICON_TEX.store(n2, Ordering::SeqCst);
+    snapshot(n2);
+    log(&format!("icon: the title took our texture {t:#x} for The Vault's streamed icon (memory {mem:#x}); \
+                  a new one {n2:#x} over the same pixels ({} this session)", n + 1));
+}
+
 /// Keep our texture in The Vault's slot (lib.rs calls this a few times a second): swap it in once the game has
 /// streamed the icon in, again if the game reloads it or gives it another slot; forget the slot if it is released.
 pub unsafe fn keep(image: usize) {
@@ -229,7 +291,9 @@ pub unsafe fn keep(image: usize) {
         if let Ok(mut a) = ART.lock() { a.at = Some(Instant::now()); }
         log(&format!("icon: wheel loaded; texture {t:#x} created over pixels {buf:#x}"));
         probe::dump(image, t, 0x70, "icon: texture");
+        snapshot(t);
     }
+    watch(image);
     art(image);
     let content = TEX.load(Ordering::SeqCst);
     let t = ICON_TEX.load(Ordering::SeqCst); // stable texture, including while the menu remains open

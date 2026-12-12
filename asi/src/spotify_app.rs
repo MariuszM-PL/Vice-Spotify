@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 
-/// `key = true/false` from vi_radio.toml (missing: `default`).
+/// `key = true/false` from the options (plus::config_text; missing: `default`).
 fn toml_flag(key: &str, default: bool) -> bool {
-    let t = std::fs::read_to_string(crate::our_dir().join("vi_radio.toml")).unwrap_or_default();
+    let t = crate::plus::config_text();
     let mut v = default;
     for l in t.lines() {
         let l: String = l.split('#').next().unwrap_or("").chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
@@ -76,7 +76,7 @@ pub fn ensure_running(why: &str) -> bool {
         return false;
     }
     log(&format!("spotify app: started hidden ({why}) via {how}"));
-    let _ = std::thread::Builder::new().name("vi_radio spotify hide".into()).spawn(|| { hide_windows(Duration::from_secs(40)); LAUNCHING.store(false, Ordering::SeqCst); });
+    let _ = std::thread::Builder::new().name("vice_spotify hide".into()).spawn(|| { hide_windows(Duration::from_secs(40)); LAUNCHING.store(false, Ordering::SeqCst); });
     true
 }
 

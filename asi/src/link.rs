@@ -9,7 +9,7 @@
 //!   GRACE, like a real station that plays on while you listen to another, so coming back (or scrolling past it on
 //!   the wheel) is instant; then it is paused and its volume put back. The game state is checked every 50 ms.
 //! - Spotify already playing on the PC when the game world loads: paused once (`pause_on_start`, the default), so it
-//!   only plays through the station. With `pause_on_start = false` in vi_radio.toml it is left alone, and a Spotify
+//!   only plays through the station. With `pause_on_start = false` in vice_spotify.toml it is left alone, and a Spotify
 //!   that was playing before the station took it is handed back playing (after HANDBACK_GRACE) when the player leaves.
 //! Unload: tools/inject.py calls vi_link_stop first, which waits until the thread has fully exited; DLL code must not
 //! be running on any thread when FreeLibrary unmaps it.
@@ -57,7 +57,6 @@ pub unsafe extern "system" fn vi_link_stop(_: *const u64) -> u32 {
         std::thread::sleep(Duration::from_millis(50));
     }
     std::thread::sleep(Duration::from_millis(100)); // its last instructions after clearing RUNNING
-    if !crate::update::stop() { return 1; }
     if !crate::files::stop() { return 1; }
     if !crate::pad::stop() { return 1; }
     if !crate::beat::stop() { return 1; }
@@ -111,13 +110,13 @@ struct Link {
     last_early: u32,
     last_carrier: u32,
     last_sid: u32,
-    pause_on_start: bool,           // vi_radio.toml, default true
+    pause_on_start: bool,           // vice_spotify.toml, default true
     start_check: Option<Instant>,   // pause_on_start: the one look at Spotify at game start is still due (until then)
     was_playing: bool,              // Spotify was already playing when our station took it
     loud: crate::loud::Loud,        // local files at the loudness of streamed songs
     local: Option<bool>,            // the song is a local file (None: not known yet)
     local_until: Option<Instant>,   // look for a local file's bar until then
-    art: crate::art::Art,           // the album cover as the wheel icon (vi_radio.toml album_art, default off)
+    art: crate::art::Art,           // the album cover as the wheel icon (vice_spotify.toml album_art, default off)
 }
 
 /// How long a song with no track number is looked for in Spotify's bar as a local file.
@@ -133,7 +132,7 @@ impl Link {
 fn run() {
     // Core Audio (inject.rs, Spotify's session volume) needs COM on this thread; WinRT works in the same MTA
     unsafe { let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED); }
-    let toml = std::fs::read_to_string(crate::our_dir().join("vi_radio.toml")).unwrap_or_default();
+    let toml = crate::plus::config_text(); // the launcher's options (vice_spotify.json) and an optional vice_spotify.toml
     let lufs = toml_num(&toml, "local_files_lufs").filter(|v| (-30.0..=-5.0).contains(v)).unwrap_or(-14.0);
     let loud = crate::loud::Loud::new(toml_bool(&toml, "normalize_local_files").unwrap_or(true), lufs);
     let mut l = Link { vol: crate::inject::SpotifyVolume::new(), last_stats: Instant::now(), left_at: None, last_want: false,
@@ -291,18 +290,6 @@ impl Link {
             self.state(format!("ours={want} radio_on={on} spotify=not running"));
             return Ok(());
         };
-        // gta-radio-plus: play / pause / skip from the phone panel
-        if let Some(c) = crate::plus::take_desktop_cmd() {
-            use crate::plus::Ctl;
-            let ok = match c {
-                Ctl::Play => s.TryPlayAsync()?.join()?,
-                Ctl::Pause => s.TryPauseAsync()?.join()?,
-                Ctl::Toggle => s.TryTogglePlayPauseAsync()?.join()?,
-                Ctl::Next => s.TrySkipNextAsync()?.join()?,
-                Ctl::Prev => s.TrySkipPreviousAsync()?.join()?,
-            };
-            log(&format!("link: {c:?} from the panel{}", if ok { "" } else { ": Spotify refused" }));
-        }
         let status = s.GetPlaybackInfo()?.PlaybackStatus()?;
         let mut playing = status == Status::Playing;
         // game start (pause_on_start): Spotify playing on the PC is paused once. The first look at its play state
@@ -316,7 +303,7 @@ impl Link {
             } else if s.TryPauseAsync()?.join()? {
                 self.start_check = None;
                 playing = false;
-                log("link: Spotify was playing when the game started: paused (pause_on_start = false in vi_radio.toml keeps it playing)");
+                log("link: Spotify was playing when the game started: paused (pause_on_start = false in vice_spotify.toml keeps it playing)");
             }
         }
         // controller skip (pad.rs): only while our station plays (Spotify playing for anything else is not ours to skip)
@@ -374,7 +361,6 @@ impl Link {
         } else if !want && !playing && self.ours_playing && !grace {
             self.ours_playing = false; // paused by the player after leaving: no longer ours (a later tune-in asks again)
         }
-        crate::plus::set_song(&title, &artist, &album, playing);
         if !title.is_empty() {
             let raw = (title.clone(), artist.clone(), album.clone());
             if raw != self.raw {
@@ -520,7 +506,7 @@ pub fn split_features(title: &str) -> (String, Vec<String>) {
     (if t.is_empty() { title.to_string() } else { t }, feats)
 }
 
-/// `key = true` / `key = false` (any spacing and case, `#` comments) in vi_radio.toml; None = not set.
+/// `key = true` / `key = false` (any spacing and case, `#` comments) in vice_spotify.toml; None = not set.
 fn toml_bool(toml: &str, key: &str) -> Option<bool> {
     match toml_value(toml, key)?.as_str() { "true" => Some(true), "false" => Some(false), _ => None }
 }
